@@ -66,7 +66,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] Repos created
 - [x] `CLAUDE.md` and `plan.md`
 - [ ] CI/CD for both repos
-- [ ] Scaffold backend and frontend
+- [x] Scaffold backend and frontend
 - [ ] Neon database, Prisma schema, first migration
 - [ ] Health check endpoint and a blank home page that reads from the database
 

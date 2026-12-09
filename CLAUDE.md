@@ -29,7 +29,7 @@ prisma/
   schema.prisma
   migrations/
 ```
-Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.schema.ts` (Zod). Routes never contain logic. Controllers never talk to Prisma directly. Services never touch `req` or `res`.
+Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.repository.ts` (all Prisma queries, all `select` lives here), `*.schema.ts` (Zod). Routes never contain logic. Controllers only call services. Services never touch `req`, `res` or Prisma directly; they call repositories. Repositories contain no business logic.
 
 ## Code rules
 - Small functions that do one thing, with clear names. No clever tricks.
