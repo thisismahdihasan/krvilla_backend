@@ -15,6 +15,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
 - Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
 - Reminders: Telegram bot. An external cron service calls a protected endpoint on the backend.
+- API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` in development only. Every backend change updates it.
 
 ## Business rules
 **Building**
@@ -67,6 +68,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] `CLAUDE.md` and `plan.md`
 - [x] CI for both repos (checks only; frontend deploys itself on Vercel)
 - [x] Scaffold backend and frontend
+- [x] Swagger API docs on the backend (development only)
 - [ ] Neon database, Prisma schema, first migration
 - [ ] Health check endpoint and a blank home page that reads from the database
 

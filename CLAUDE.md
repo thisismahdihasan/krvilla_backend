@@ -14,6 +14,7 @@ What we are building, the data model and the phases live in `plan.md`. Read it b
 - Prisma ORM + PostgreSQL (Neon)
 - Auth: JWT stored in an httpOnly cookie (never localStorage)
 - Validation: Zod on every request body, query and param
+- API docs: Swagger (OpenAPI 3.1), generated from the Zod schemas with `@asteasolutions/zod-to-openapi`, shown with `swagger-ui-express` at `/docs`. Served in development only, never in production.
 - Package manager: pnpm only. Never use npm or yarn, and never commit `package-lock.json`. Commit `pnpm-lock.yaml`.
 
 ## Folder structure
@@ -25,6 +26,7 @@ src/
   lib/                   prisma client, jwt helpers, telegram client, pdf helpers
   middleware/            auth, role check, error handler, request validation
   modules/<name>/        one folder per feature (see plan.md for the list)
+  modules/docs/          builds and serves the Swagger page
   types/                 shared TypeScript types
 prisma/
   schema.prisma          generator and datasource only
@@ -32,7 +34,12 @@ prisma/
   <feature>.prisma       one file per model or small group of related models (user.prisma, tenancy.prisma)
   migrations/
 ```
-Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.repository.ts` (all Prisma queries, all `select` lives here), `*.schema.ts` (Zod). Routes never contain logic. Controllers only call services. Services never touch `req`, `res` or Prisma directly; they call repositories. Repositories contain no business logic.
+Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.repository.ts` (all Prisma queries, all `select` lives here), `*.schema.ts` (Zod), `*.docs.ts` (Swagger entries for the module's endpoints). Routes never contain logic. Controllers only call services. Services never touch `req`, `res` or Prisma directly; they call repositories. Repositories contain no business logic.
+
+## API docs (Swagger)
+- Every endpoint is documented in its module's `*.docs.ts`. Request and response shapes reuse the Zod schemas from `*.schema.ts`. Never copy a shape by hand and never write OpenAPI JSON by hand.
+- After every backend change that adds or changes a route, request, response, status code or error, update the Swagger docs in the same piece of work. Docs that do not match the code count as a bug.
+- A new module registers its docs with one line in `modules/docs/docs.service.ts`.
 
 ## Code rules
 - Small functions that do one thing, with clear names. No clever tricks.
@@ -66,4 +73,5 @@ Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads re
 
 ## Checks
 - Before saying a task is done: type-check passes, lint passes, and the changed endpoint was actually called once.
+- Before saying a task is done: the Swagger page was opened and the changed endpoint shows the right request and response.
 - Money logic must have unit tests.
