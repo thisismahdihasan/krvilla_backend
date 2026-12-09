@@ -1,0 +1,345 @@
+// KR Villa database schema.
+// Rules (see CLAUDE.md): money is Int taka, ids are cuid, every foreign key has an index,
+// status and type fields are enums, money rows are never deleted.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  TENANT
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum FlatSide {
+  A
+  B
+}
+
+enum TenancyStatus {
+  ACTIVE
+  LEFT
+}
+
+enum MeterType {
+  PREPAID
+  POSTPAID
+}
+
+// Whose name is printed on the receipt. A sublet tenant pays the main tenant.
+enum ReceiptNameOn {
+  TENANT
+  MAIN_TENANT
+}
+
+enum DocumentType {
+  NID_FRONT
+  NID_BACK
+  PHOTO
+  AGREEMENT
+  OTHER
+}
+
+enum AdvanceStatus {
+  HELD
+  ADJUSTED
+  FORFEITED
+}
+
+enum PaymentSource {
+  CASH
+  BKASH
+  NAGAD
+  ADVANCE_ADJUSTMENT
+}
+
+enum ReceiptLanguage {
+  BN
+  EN
+}
+
+enum UtilityType {
+  ELECTRICITY
+  WIFI
+  WASTE
+}
+
+enum ReminderType {
+  TO_LET_SIGN
+}
+
+enum AuditEntity {
+  USER
+  TENANCY
+  ADVANCE
+  RENT_CHARGE
+  RENT_PAYMENT
+  UTILITY_BILL
+}
+
+enum AuditAction {
+  CREATED
+  UPDATED
+  RENT_AMOUNT_CHANGED
+  ADVANCE_ADJUSTED
+  ADVANCE_FORFEITED
+  USER_APPROVED
+  USER_REJECTED
+}
+
+// ---------- People and login ----------
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         UserRole
+  status       UserStatus @default(PENDING)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Set when a tenant signs up and the admin links them to their tenancy (phase 8)
+  tenancy         Tenancy?
+  recordedPayments RentPayment[]
+  auditLogs       AuditLog[]
+
+  @@index([role, status])
+}
+
+// ---------- Building ----------
+
+// Exactly one row. Holds app-wide limits that the admin can change.
+model BuildingSetting {
+  id        String   @id @default(cuid())
+  maxFloors Int      @default(5)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Floor {
+  id        String   @id @default(cuid())
+  // 0 is the ground floor, 1 is the first floor, and so on
+  number    Int      @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  flats Flat[]
+}
+
+model Flat {
+  id        String   @id @default(cuid())
+  floorId   String
+  side      FlatSide
+  // Examples: GA, GB, 1A, 1B, 2A
+  code      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  floor     Floor     @relation(fields: [floorId], references: [id], onDelete: Restrict)
+  tenancies Tenancy[]
+
+  @@unique([floorId, side])
+  @@index([floorId])
+}
+
+// ---------- Tenants ----------
+
+// One row per stay. A person who leaves and comes back gets a new row.
+model Tenancy {
+  id     String        @id @default(cuid())
+  flatId String
+  status TenancyStatus @default(ACTIVE)
+
+  // Filled when the tenant signs up and is approved. Empty for tenants who never log in.
+  userId String? @unique
+
+  // Set for a sublet tenant. Points to the main tenant who receives the rent.
+  mainTenancyId String?
+  receiptNameOn ReceiptNameOn @default(TENANT)
+
+  nameEn String
+  nameBn String?
+  phone  String
+
+  rentAmount Int
+
+  // Electricity. A null meterNumber means "unknown".
+  meterType   MeterType @default(PREPAID)
+  meterNumber String?
+
+  hasWifi  Boolean @default(false)
+  wifiFee  Int?
+  hasWaste Boolean @default(true)
+  wasteFee Int?
+
+  moveInDate  DateTime  @db.Date
+  moveOutDate DateTime? @db.Date
+  // True once the to-let sign is up. Stops the reminders.
+  toLetPosted Boolean   @default(false)
+
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  flat        Flat      @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  mainTenancy Tenancy?  @relation("Sublet", fields: [mainTenancyId], references: [id], onDelete: Restrict)
+  subTenancies Tenancy[] @relation("Sublet")
+
+  documents    Document[]
+  advance      Advance?
+  rentCharges  RentCharge[]
+  utilityBills UtilityBill[]
+  reminderLogs ReminderLog[]
+
+  @@index([flatId])
+  @@index([mainTenancyId])
+  @@index([status])
+  @@index([phone])
+}
+
+// Files live in private storage. Only the storage key is kept here.
+model Document {
+  id               String       @id @default(cuid())
+  tenancyId        String
+  type             DocumentType
+  storageKey       String       @unique
+  originalFileName String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+
+  @@index([tenancyId])
+}
+
+// ---------- Money ----------
+
+model Advance {
+  id        String        @id @default(cuid())
+  tenancyId String        @unique
+  amount    Int
+  status    AdvanceStatus @default(HELD)
+  receivedOn DateTime     @db.Date
+  settledOn DateTime?     @db.Date
+  note      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+}
+
+// What a tenant owes for one month. The amount is saved per month,
+// so raising the rent later never changes old months.
+model RentCharge {
+  id        String   @id @default(cuid())
+  tenancyId String
+  // Always the first day of the month
+  month     DateTime @db.Date
+  dueDate   DateTime @db.Date
+  amountDue Int
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenancy  Tenancy       @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  payments RentPayment[]
+
+  @@unique([tenancyId, month])
+  @@index([tenancyId])
+  @@index([month])
+}
+
+// One row per payment. Remaining rent = amountDue minus the sum of these rows.
+model RentPayment {
+  id              String          @id @default(cuid())
+  rentChargeId    String
+  amount          Int
+  source          PaymentSource
+  paidOn          DateTime        @db.Date
+  // bKash or Nagad transaction id, when there is one. A used id cannot be entered twice.
+  transactionRef  String?         @unique
+  // Long random token. It is the only way to open the receipt without logging in.
+  receiptToken    String          @unique
+  receiptLanguage ReceiptLanguage @default(BN)
+  recordedById    String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  rentCharge RentCharge @relation(fields: [rentChargeId], references: [id], onDelete: Restrict)
+  recordedBy User       @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([rentChargeId])
+  @@index([recordedById])
+}
+
+// Postpaid electricity, wifi and waste. Prepaid electricity is the tenant's own business.
+model UtilityBill {
+  id        String      @id @default(cuid())
+  tenancyId String
+  type      UtilityType
+  // Always the first day of the month
+  month     DateTime    @db.Date
+  amount    Int
+  isPaid    Boolean     @default(false)
+  paidOn    DateTime?   @db.Date
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenancyId, type, month])
+  @@index([tenancyId])
+}
+
+// ---------- Reminders and history ----------
+
+// One row per reminder actually sent, so the same reminder is never sent twice.
+model ReminderLog {
+  id        String       @id @default(cuid())
+  tenancyId String
+  type      ReminderType
+  // The Asia/Dhaka calendar day, and which of the day's reminders it was (1 or 2)
+  sentOn    DateTime     @db.Date
+  slot      Int
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+
+  @@unique([tenancyId, type, sentOn, slot])
+  @@index([tenancyId])
+}
+
+// Who changed what. Written for every change to money and for user approvals.
+model AuditLog {
+  id        String      @id @default(cuid())
+  actorId   String?
+  entity    AuditEntity
+  entityId  String
+  action    AuditAction
+  // Old and new values, for example the rent amount before and after
+  details   Json?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entity, entityId])
+}
