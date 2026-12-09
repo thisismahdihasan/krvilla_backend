@@ -65,7 +65,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Phase 1 — Foundation**
 - [x] Repos created
 - [x] `CLAUDE.md` and `plan.md`
-- [ ] CI/CD for both repos
+- [x] CI for both repos (checks only; frontend deploys itself on Vercel)
 - [x] Scaffold backend and frontend
 - [ ] Neon database, Prisma schema, first migration
 - [ ] Health check endpoint and a blank home page that reads from the database
