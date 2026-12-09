@@ -14,6 +14,7 @@ What we are building, the data model and the phases live in `plan.md`. Read it b
 - Prisma ORM + PostgreSQL (Neon)
 - Auth: JWT stored in an httpOnly cookie (never localStorage)
 - Validation: Zod on every request body, query and param
+- Package manager: pnpm only. Never use npm or yarn, and never commit `package-lock.json`. Commit `pnpm-lock.yaml`.
 
 ## Folder structure
 ```
