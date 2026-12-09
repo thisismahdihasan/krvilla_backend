@@ -1,0 +1,14 @@
+// Files live in private storage. Only the storage key is kept here.
+model Document {
+  id               String       @id @default(cuid())
+  tenancyId        String
+  type             DocumentType
+  storageKey       String       @unique
+  originalFileName String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+
+  @@index([tenancyId])
+}

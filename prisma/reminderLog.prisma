@@ -1,0 +1,16 @@
+// One row per reminder actually sent, so the same reminder is never sent twice.
+model ReminderLog {
+  id        String       @id @default(cuid())
+  tenancyId String
+  type      ReminderType
+  // The Asia/Dhaka calendar day, and which of the day's reminders it was (1 or 2)
+  sentOn    DateTime     @db.Date
+  slot      Int
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+
+  @@unique([tenancyId, type, sentOn, slot])
+  @@index([tenancyId])
+}

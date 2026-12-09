@@ -1,0 +1,17 @@
+// Who changed what. Written for every change to money and for user approvals.
+model AuditLog {
+  id        String      @id @default(cuid())
+  actorId   String?
+  entity    AuditEntity
+  entityId  String
+  action    AuditAction
+  // Old and new values, for example the rent amount before and after
+  details   Json?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entity, entityId])
+}

@@ -1,0 +1,20 @@
+// What a tenant owes for one month. The amount is saved per month,
+// so raising the rent later never changes old months.
+model RentCharge {
+  id        String   @id @default(cuid())
+  tenancyId String
+  // Always the first day of the month
+  month     DateTime @db.Date
+  dueDate   DateTime @db.Date
+  amountDue Int
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenancy  Tenancy       @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  payments RentPayment[]
+
+  @@unique([tenancyId, month])
+  @@index([tenancyId])
+  @@index([month])
+}
