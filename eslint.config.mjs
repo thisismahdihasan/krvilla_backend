@@ -9,6 +9,14 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      // Database rule from CLAUDE.md: always select the fields we need
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "Property[key.name='include']",
+          message: "Do not use include. Use select (see CLAUDE.md, database rules).",
+        },
+      ],
     },
   },
 );
