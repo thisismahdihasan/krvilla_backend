@@ -1,0 +1,18 @@
+// Postpaid electricity, wifi and waste. Prepaid electricity is the tenant's own business.
+model UtilityBill {
+  id        String      @id @default(cuid())
+  tenancyId String
+  type      UtilityType
+  // Always the first day of the month
+  month     DateTime    @db.Date
+  amount    Int
+  isPaid    Boolean     @default(false)
+  paidOn    DateTime?   @db.Date
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenancyId, type, month])
+  @@index([tenancyId])
+}

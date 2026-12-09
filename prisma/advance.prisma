@@ -1,0 +1,13 @@
+model Advance {
+  id        String        @id @default(cuid())
+  tenancyId String        @unique
+  amount    Int
+  status    AdvanceStatus @default(HELD)
+  receivedOn DateTime     @db.Date
+  settledOn DateTime?     @db.Date
+  note      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+}

@@ -1,0 +1,17 @@
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         UserRole
+  status       UserStatus @default(PENDING)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Set when a tenant signs up and the admin links them to their tenancy (phase 8)
+  tenancy         Tenancy?
+  recordedPayments RentPayment[]
+  auditLogs       AuditLog[]
+
+  @@index([role, status])
+}

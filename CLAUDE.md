@@ -27,7 +27,9 @@ src/
   modules/<name>/        one folder per feature (see plan.md for the list)
   types/                 shared TypeScript types
 prisma/
-  schema.prisma
+  schema.prisma          generator and datasource only
+  enum.prisma            all enums
+  <feature>.prisma       one file per model or small group of related models (user.prisma, tenancy.prisma)
   migrations/
 ```
 Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.repository.ts` (all Prisma queries, all `select` lives here), `*.schema.ts` (Zod). Routes never contain logic. Controllers only call services. Services never touch `req`, `res` or Prisma directly; they call repositories. Repositories contain no business logic.

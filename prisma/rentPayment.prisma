@@ -1,0 +1,22 @@
+// One row per payment. Remaining rent = amountDue minus the sum of these rows.
+model RentPayment {
+  id              String          @id @default(cuid())
+  rentChargeId    String
+  amount          Int
+  source          PaymentSource
+  paidOn          DateTime        @db.Date
+  // bKash or Nagad transaction id, when there is one. A used id cannot be entered twice.
+  transactionRef  String?         @unique
+  // Long random token. It is the only way to open the receipt without logging in.
+  receiptToken    String          @unique
+  receiptLanguage ReceiptLanguage @default(BN)
+  recordedById    String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  rentCharge RentCharge @relation(fields: [rentChargeId], references: [id], onDelete: Restrict)
+  recordedBy User       @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([rentChargeId])
+  @@index([recordedById])
+}

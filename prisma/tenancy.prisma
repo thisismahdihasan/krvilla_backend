@@ -1,0 +1,53 @@
+// One row per stay. A person who leaves and comes back gets a new row.
+model Tenancy {
+  id     String        @id @default(cuid())
+  flatId String
+  status TenancyStatus @default(ACTIVE)
+
+  // Filled when the tenant signs up and is approved. Empty for tenants who never log in.
+  userId String? @unique
+
+  // Set for a sublet tenant. Points to the main tenant who receives the rent.
+  mainTenancyId String?
+  receiptNameOn ReceiptNameOn @default(TENANT)
+
+  nameEn String
+  nameBn String?
+  phone  String
+
+  rentAmount Int
+
+  // Electricity. A null meterNumber means "unknown".
+  meterType   MeterType @default(PREPAID)
+  meterNumber String?
+
+  hasWifi  Boolean @default(false)
+  wifiFee  Int?
+  hasWaste Boolean @default(true)
+  wasteFee Int?
+
+  moveInDate  DateTime  @db.Date
+  moveOutDate DateTime? @db.Date
+  // True once the to-let sign is up. Stops the reminders.
+  toLetPosted Boolean   @default(false)
+
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  flat        Flat      @relation(fields: [flatId], references: [id], onDelete: Restrict)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  mainTenancy Tenancy?  @relation("Sublet", fields: [mainTenancyId], references: [id], onDelete: Restrict)
+  subTenancies Tenancy[] @relation("Sublet")
+
+  documents    Document[]
+  advance      Advance?
+  rentCharges  RentCharge[]
+  utilityBills UtilityBill[]
+  reminderLogs ReminderLog[]
+
+  @@index([flatId])
+  @@index([mainTenancyId])
+  @@index([status])
+  @@index([phone])
+}
