@@ -1,0 +1,110 @@
+# KR Villa — Project Plan
+
+Rent management system for our family house, at krvilla.com.
+Two repos: `krvilla_backend` (API) and `krvilla_frontend` (website). Both hold this same plan; keep them in sync.
+Coding rules are in `CLAUDE.md`, not here.
+
+## Goal
+Stop writing receipts by hand. Track rent, advance and bills per tenant, send receipts on WhatsApp / Imo, and get reminded to put up the to-let sign before a tenant leaves.
+
+## Decisions made
+- Built for our own house only. No product, no templates, no multi-building for now. The database still has a clean structure so it could grow later.
+- Version 1 is admin only. Roles: SUPER_ADMIN and ADMIN. Tenant signup and login come in phase 8.
+- No online payment gateway (bKash/Nagad fees). Money is received by hand or by bKash send-money, and the admin records it.
+- Stack: Next.js + TypeScript (frontend), Express + Prisma + TypeScript (backend), PostgreSQL on Neon.
+- Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
+- Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
+- Reminders: Telegram bot. An external cron service calls a protected endpoint on the backend.
+
+## Business rules
+**Building**
+- Admin adds floors (max 5, a setting). Each floor has 2 flats: side A and B.
+- Flat codes: `1A`, `1B`, `2A`. Ground floor is `G`: `GA`, `GB`.
+
+**Tenancy**
+- Name in English, optional name in Bangla. Phone, NID and other documents, rent, advance.
+- Sublet: the sub-tenant pays the main tenant. The record is linked to the main tenancy. The admin chooses whose name goes on the receipt.
+- Wifi: yes/no and fee. Waste bill: yes/no and fee.
+- Electricity: PREPAID or POSTPAID. Prepaid is the tenant's own business and is not tracked (the meter number can be stored). Postpaid bills are tracked per month and paid to us.
+- Move-out date can be set at any time. A to-let flag records that the sign is up.
+
+**Rent**
+- One rent charge per tenant per month, due by the 10th. After the 10th it shows as overdue.
+- Partial payments are allowed. Each payment has its own receipt that shows: paid now, total paid, remaining.
+- Paying more than what is remaining is not allowed (checked on the server).
+- The admin can change a month's rent amount with a reason (for example a tenant who moves in mid-month pays half). The change is logged. There is no "force paid" button; the status comes from the numbers.
+
+**Advance**
+- A new tenant pays advance (usually one month's rent) plus the first month's rent by the 10th.
+- Leaves with notice: the last month's rent is covered by the advance. The admin presses an "Adjust from advance" button. The receipt says "Adjusted from advance".
+- Leaves without notice: the advance is kept (Forfeited). The month's rent was already paid.
+- If advance and the last month's rent are not equal, the admin adjusts by hand with a note.
+
+**Reminders**
+- When a move-out date is set, the Telegram bot reminds the admin to put up the to-let sign, starting 25–30 days before, once or twice a day, until the admin marks the sign as up.
+- The cron endpoint must be safe to call twice. A reminder log prevents sending the same one again, and a missed reminder is caught on the next call.
+
+## Data model (draft)
+- **User**: email, password hash, role, status (Pending / Approved).
+- **Floor**, **Flat**: unique flat code.
+- **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
+- **Document**: tenant files. Private storage; the database keeps only the file key.
+- **Advance**: amount, status (Held / Adjusted / Forfeited).
+- **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
+- **RentPayment**: charge, amount, source (cash / bKash / advance adjustment), paid date, receipt token, receipt language.
+- **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, paid or not.
+- **ReminderLog**, **AuditLog**.
+- Remaining amount, Paid / Partial / Overdue and profile completion % are calculated, never stored.
+
+## Receipts
+- The backend generates the PDF. Bangla font (Noto Sans Bengali) must be embedded. Test this early; it is the riskiest part.
+- Bangla receipts use Bangla digits and month names from standard formatting, not AI translation. Names are stored in two fields instead.
+- Receipts are shared by a link with a long random token. Buttons: WhatsApp, Imo (if Imo supports a prefilled message, otherwise copy link).
+
+## Phases
+**Phase 1 — Foundation**
+- [x] Repos created
+- [x] `CLAUDE.md` and `plan.md`
+- [ ] CI/CD for both repos
+- [ ] Scaffold backend and frontend
+- [ ] Neon database, Prisma schema, first migration
+- [ ] Health check endpoint and a blank home page that reads from the database
+
+**Phase 2 — Admin login and building**
+- [ ] Admin login (JWT in httpOnly cookie), roles
+- [ ] Add floors and flats
+
+**Phase 3 — Tenants**
+- [ ] Add and edit tenants, sublets, wifi, waste, meter info
+- [ ] Document upload to private storage
+
+**Phase 4 — Rent and receipts** (the main pain point)
+- [ ] Rent charges, partial payments, change-amount with reason
+- [ ] Receipt PDF in Bangla and English
+- [ ] Share buttons
+
+**Phase 5 — Advance, move-out and bills**
+- [ ] Advance records and adjust-from-advance
+- [ ] Move-out date and forfeiting
+- [ ] Postpaid electricity, wifi and waste bills
+
+**Phase 6 — Reminders**
+- [ ] Telegram bot and cron endpoint
+- [ ] To-let reminders with reminder log
+
+**Phase 7 — Public website**
+- [ ] Landing page with house photos and a Login button
+
+**Phase 8 — Tenant signup (later, if needed)**
+- [ ] Signup with email code, admin approval, tenant fills own profile with completion %
+- [ ] Tenant sees own receipts and documents only
+
+Phases 1–7 solve the real problem. Phase 8 is a bonus.
+
+## Open items
+- Backend hosting is not chosen yet (free tiers sleep or change rules; check before deploying). Needed before first deploy, not before coding.
+- Buy `krvilla.com` before the first real deploy.
+- Email provider for signup codes (phase 8), for example Resend.
+- Private file storage provider.
+- Check whether Imo supports a prefilled message link.
+- Is there a ground floor to rent? Is the 5-floor limit enough?

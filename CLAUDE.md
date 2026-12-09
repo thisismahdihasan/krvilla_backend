@@ -1,0 +1,65 @@
+# KR Villa Backend — Coding Rules
+
+This file holds only the rules we follow while writing code.
+What we are building, the data model and the phases live in `plan.md`. Read it before starting any task.
+
+## Working agreement
+- Do not change code or files unless the owner (Mahdi) asks for it.
+- Everything in this repo is written in English: code, table names, field names, comments, commit messages, docs.
+- The owner must be able to read and understand every file later. If a piece of code is hard to follow, rewrite it simpler.
+
+## Stack
+- Node.js + Express + TypeScript (strict mode)
+- Prisma ORM + PostgreSQL (Neon)
+- Auth: JWT stored in an httpOnly cookie (never localStorage)
+- Validation: Zod on every request body, query and param
+
+## Folder structure
+```
+src/
+  app.ts                 Express app setup (middleware, routes)
+  server.ts              Starts the server
+  config/                env loading and validation, app settings
+  lib/                   prisma client, jwt helpers, telegram client, pdf helpers
+  middleware/            auth, role check, error handler, request validation
+  modules/<name>/        one folder per feature (see plan.md for the list)
+  types/                 shared TypeScript types
+prisma/
+  schema.prisma
+  migrations/
+```
+Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.schema.ts` (Zod). Routes never contain logic. Controllers never talk to Prisma directly. Services never touch `req` or `res`.
+
+## Code rules
+- Small functions that do one thing, with clear names. No clever tricks.
+- No spaghetti: no deep nesting, no huge files. If a file passes ~200 lines, split it.
+- No `any`. Type everything.
+- No dead code, no commented-out code, no unused packages.
+- Handle errors in one place (the error middleware). Throw typed errors from services.
+- No secrets in code. Every secret comes from `.env`, validated at startup.
+- Add a short comment only where the reason is not obvious.
+
+## Database rules
+- **Always use `select`. Never use `include`.** Reason: `include` pulls every column and can leak `passwordHash` or document keys. Select only the fields the response needs.
+- Every table has `id`, `createdAt`, `updatedAt`.
+- Relations use foreign keys with an explicit `onDelete`. Normalize: one fact lives in one place.
+- Money is stored as an integer number of taka (`Int`). Never `Float`.
+- Uniqueness is enforced by the database, not only by code.
+- Index every foreign key and every column we filter by.
+- Status and role fields are enums, not free text.
+- Money records are never deleted. Fix mistakes with a correcting entry and write an AuditLog row.
+- Anything that writes more than one money-related row runs inside a single `prisma.$transaction`.
+- Derived values (remaining amount, Paid / Partial / Overdue, completion %) are calculated when read. Never stored.
+- Dates are stored in UTC. Business logic about months and due dates uses Asia/Dhaka.
+
+## Security rules
+- Passwords hashed with bcrypt or argon2.
+- JWT in httpOnly, Secure, SameSite cookie. Short expiry.
+- Every route checks the role. Default is deny.
+- Sensitive files (NID and similar) go to private storage. The database stores only the file key. Viewing uses short-lived links.
+- Public links use a long random token.
+- Never log passwords, tokens, NID data or full phone numbers.
+
+## Checks
+- Before saying a task is done: type-check passes, lint passes, and the changed endpoint was actually called once.
+- Money logic must have unit tests.
