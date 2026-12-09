@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler } from "./middleware/error-handler";
 import { notFound } from "./middleware/not-found";
+import { docsRouter } from "./modules/docs/docs.routes";
 import { healthRouter } from "./modules/health/health.routes";
 
 export const app = express();
@@ -16,6 +17,11 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/health", healthRouter);
+
+// The API docs describe every endpoint, so they are not served in production
+if (env.NODE_ENV !== "production") {
+  app.use("/docs", docsRouter);
+}
 
 app.use(notFound);
 app.use(errorHandler);

@@ -1,6 +1,8 @@
-export function getHealthStatus() {
+import type { HealthResponse } from "./health.schema";
+
+export function getHealthStatus(): HealthResponse {
   return {
-    status: "ok" as const,
+    status: "ok",
     uptimeSeconds: Math.round(process.uptime()),
   };
 }
