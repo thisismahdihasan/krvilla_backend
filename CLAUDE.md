@@ -7,6 +7,7 @@ What we are building, the data model and the phases live in `plan.md`. Read it b
 - Do not change code or files unless the owner (Mahdi) asks for it.
 - Everything in this repo is written in English: code, table names, field names, comments, commit messages, docs.
 - The owner must be able to read and understand every file later. If a piece of code is hard to follow, rewrite it simpler.
+- `plan.md` exists in both repos (`krvilla_backend` and `krvilla_frontend`) and must stay identical. Whenever the plan changes, update `plan.md` in both repos in the same piece of work, and tell the owner that both were updated.
 
 ## Stack
 - Node.js + Express + TypeScript (strict mode)
