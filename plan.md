@@ -16,6 +16,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
 - Reminders: Telegram bot. An external cron service calls a protected endpoint on the backend.
 - API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` in development only. Every backend change updates it.
+- API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
 
 ## Business rules
 **Building**
