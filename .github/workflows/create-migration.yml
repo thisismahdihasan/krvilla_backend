@@ -47,7 +47,8 @@ jobs:
           FOLDER="prisma/migrations/$(date -u +%Y%m%d%H%M%S)_${MIGRATION_NAME}"
           mkdir -p "$FOLDER"
           pnpm prisma migrate diff --from-config-datasource --to-schema prisma --script --output "$FOLDER/migration.sql"
-          if [ ! -s "$FOLDER/migration.sql" ]; then
+          # Prisma writes this comment, and nothing else, when there is no difference
+          if grep -q "This is an empty migration" "$FOLDER/migration.sql"; then
             echo "The database already matches the schema. There is nothing to migrate."
             exit 1
           fi
