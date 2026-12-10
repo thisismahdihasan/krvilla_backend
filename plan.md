@@ -33,6 +33,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - One rent charge per tenant per month, due by the 10th. After the 10th it shows as overdue.
 - Partial payments are allowed. Each payment has its own receipt that shows: paid now, total paid, remaining.
 - Paying more than what is remaining is not allowed (checked on the server).
+- A bKash or Nagad transaction id (TrxID) is only a note the admin copies from their own bKash app or SMS. The website cannot check it. One transfer can pay several months, so the same TrxID can appear on different months, but not twice on the same month.
 - The admin can change a month's rent amount with a reason (for example a tenant who moves in mid-month pays half). The change is logged. There is no "force paid" button; the status comes from the numbers.
 
 **Advance**
@@ -53,6 +54,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **Advance**: amount, status (Held / Adjusted / Forfeited).
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / advance adjustment), paid date, receipt token, receipt language.
+- **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.
 - **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, paid or not.
 - **ReminderLog**, **AuditLog**.
 - Remaining amount, Paid / Partial / Overdue and profile completion % are calculated, never stored.
@@ -100,6 +102,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Phase 8 — Tenant signup (later, if needed)**
 - [ ] Signup with email code, admin approval, tenant fills own profile with completion %
 - [ ] Tenant sees own receipts and documents only
+- [ ] Payment claim flow: the tenant submits amount and TrxID, the admin sees it as pending, checks their own bKash app, and presses Accept. Accept creates the real payment and its receipt in one transaction, and the tenant can then download the receipt. A claim never marks rent as paid on its own.
 
 Phases 1–7 solve the real problem. Phase 8 is a bonus.
 

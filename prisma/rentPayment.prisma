@@ -5,8 +5,9 @@ model RentPayment {
   amount          Int
   source          PaymentSource
   paidOn          DateTime        @db.Date
-  // bKash or Nagad transaction id, when there is one. A used id cannot be entered twice.
-  transactionRef  String?         @unique
+  // bKash or Nagad transaction id, when there is one. One transfer can pay several months,
+  // so the same id may appear on different rent charges, but not twice on the same one.
+  transactionRef  String?
   // Long random token. It is the only way to open the receipt without logging in.
   receiptToken    String          @unique
   receiptLanguage ReceiptLanguage @default(BN)
@@ -17,6 +18,8 @@ model RentPayment {
   rentCharge RentCharge @relation(fields: [rentChargeId], references: [id], onDelete: Restrict)
   recordedBy User       @relation(fields: [recordedById], references: [id], onDelete: Restrict)
 
+  @@unique([rentChargeId, transactionRef])
   @@index([rentChargeId])
+  @@index([transactionRef])
   @@index([recordedById])
 }

@@ -258,16 +258,19 @@ CREATE INDEX "RentCharge_month_idx" ON "RentCharge"("month");
 CREATE UNIQUE INDEX "RentCharge_tenancyId_month_key" ON "RentCharge"("tenancyId", "month");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "RentPayment_transactionRef_key" ON "RentPayment"("transactionRef");
-
--- CreateIndex
 CREATE UNIQUE INDEX "RentPayment_receiptToken_key" ON "RentPayment"("receiptToken");
 
 -- CreateIndex
 CREATE INDEX "RentPayment_rentChargeId_idx" ON "RentPayment"("rentChargeId");
 
 -- CreateIndex
+CREATE INDEX "RentPayment_transactionRef_idx" ON "RentPayment"("transactionRef");
+
+-- CreateIndex
 CREATE INDEX "RentPayment_recordedById_idx" ON "RentPayment"("recordedById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "RentPayment_rentChargeId_transactionRef_key" ON "RentPayment"("rentChargeId", "transactionRef");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Tenancy_userId_key" ON "Tenancy"("userId");
