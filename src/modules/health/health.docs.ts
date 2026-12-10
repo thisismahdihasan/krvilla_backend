@@ -1,10 +1,10 @@
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
-import { healthResponseSchema } from "./health.schema";
+import { healthResponseSchema } from "./health.validation";
 
 export function registerHealthDocs(registry: OpenAPIRegistry) {
   registry.registerPath({
     method: "get",
-    path: "/health",
+    path: "/api/v1/health",
     tags: ["Health"],
     summary: "Check that the server is running",
     responses: {

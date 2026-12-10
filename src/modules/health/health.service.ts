@@ -1,4 +1,4 @@
-import type { HealthResponse } from "./health.schema";
+import type { HealthResponse } from "./health.validation";
 
 export function getHealthStatus(): HealthResponse {
   return {

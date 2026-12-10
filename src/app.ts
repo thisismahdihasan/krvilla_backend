@@ -5,8 +5,8 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler } from "./middleware/error-handler";
 import { notFound } from "./middleware/not-found";
-import { docsRouter } from "./modules/docs/docs.routes";
-import { healthRouter } from "./modules/health/health.routes";
+import { docsRouter } from "./modules/docs/docs.route";
+import { apiRouter } from "./routes";
 
 export const app = express();
 
@@ -16,7 +16,8 @@ app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 
-app.use("/health", healthRouter);
+// Every API endpoint lives under /api/v1. The version changes only when an endpoint breaks old clients.
+app.use("/api/v1", apiRouter);
 
 // The API docs describe every endpoint, so they are not served in production
 if (env.NODE_ENV !== "production") {

@@ -25,6 +25,7 @@ src/
   config/                env loading and validation, app settings
   lib/                   prisma client, jwt helpers, telegram client, pdf helpers
   middleware/            auth, role check, error handler, request validation
+  routes/index.ts        main router: lists every module's router, mounted at /api/v1
   modules/<name>/        one folder per feature (see plan.md for the list)
   modules/docs/          builds and serves the Swagger page
   types/                 shared TypeScript types
@@ -34,10 +35,16 @@ prisma/
   <feature>.prisma       one file per model or small group of related models (user.prisma, tenancy.prisma)
   migrations/
 ```
-Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.repository.ts` (all Prisma queries, all `select` lives here), `*.schema.ts` (Zod), `*.docs.ts` (Swagger entries for the module's endpoints). Routes never contain logic. Controllers only call services. Services never touch `req`, `res` or Prisma directly; they call repositories. Repositories contain no business logic.
+Each module folder holds: `*.route.ts` (URLs only, exports the module's router), `*.controller.ts` (reads request, sends response), `*.service.ts` (business logic), `*.repository.ts` (all Prisma queries, all `select` lives here), `*.validation.ts` (Zod), `*.docs.ts` (Swagger entries for the module's endpoints). Routes never contain logic. Controllers only call services. Services never touch `req`, `res` or Prisma directly; they call repositories. Repositories contain no business logic.
+
+## API URLs
+- Every endpoint lives under `/api/v1`, including `/api/v1/health`. `app.ts` mounts the main router once.
+- Each module has its own `*.route.ts`. The main router `src/routes/index.ts` lists them all; a new module adds one line there.
+- `/docs` is not versioned. Swagger paths are written in full, e.g. `/api/v1/health`.
+- The API version is not the project version. Move to `/api/v2` only when a change breaks existing clients.
 
 ## API docs (Swagger)
-- Every endpoint is documented in its module's `*.docs.ts`. Request and response shapes reuse the Zod schemas from `*.schema.ts`. Never copy a shape by hand and never write OpenAPI JSON by hand.
+- Every endpoint is documented in its module's `*.docs.ts`. Request and response shapes reuse the Zod schemas from `*.validation.ts`. Never copy a shape by hand and never write OpenAPI JSON by hand.
 - After every backend change that adds or changes a route, request, response, status code or error, update the Swagger docs in the same piece of work. Docs that do not match the code count as a bug.
 - A new module registers its docs with one line in `modules/docs/docs.service.ts`.
 
