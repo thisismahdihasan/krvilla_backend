@@ -1,11 +1,19 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
+import { registerAdminsDocs } from "../admins/admins.docs";
+import { registerAuthDocs } from "../auth/auth.docs";
+import { registerBuildingDocs } from "../building/building.docs";
 import { registerHealthDocs } from "../health/health.docs";
+import { registerCommonDocs } from "./docs.common";
 
 export function buildOpenApiDocument() {
   const registry = new OpenAPIRegistry();
 
   // Every module with endpoints adds one line here
+  registerCommonDocs(registry);
   registerHealthDocs(registry);
+  registerAuthDocs(registry);
+  registerAdminsDocs(registry);
+  registerBuildingDocs(registry);
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",

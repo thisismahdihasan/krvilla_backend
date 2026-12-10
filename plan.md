@@ -9,7 +9,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 ## Decisions made
 - Built for our own house only. No product, no templates, no multi-building for now. The database still has a clean structure so it could grow later.
-- Version 1 is admin only. Roles: SUPER_ADMIN and ADMIN. Tenant signup and login come in phase 8.
+- Version 1 is admin only. Roles: SUPER_ADMIN (only one, made by a manual GitHub workflow from GitHub Secrets; adds and disables ADMINs) and ADMIN. Tenant signup and login come in phase 8.
 - No online payment gateway (bKash/Nagad fees). Money is received by hand or by bKash send-money, and the admin records it.
 - Stack: Next.js + TypeScript (frontend), Express + Prisma + TypeScript (backend), PostgreSQL on Neon.
 - Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
@@ -21,8 +21,8 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 ## Business rules
 **Building**
-- Admin adds floors (max 5, a setting). Each floor has 2 flats: side A and B.
-- Flat codes: `1A`, `1B`, `2A`. Ground floor is `G`: `GA`, `GB`.
+- Admin adds floors (max 5, a setting). Floors are numbered 1 to 5 (ekotola, dotola, ...). There is no ground floor. Each floor has 2 flats: side A and B.
+- Flat codes: `1A`, `1B`, `2A`, `2B`. A floor that ever had a tenant cannot be deleted.
 
 **Tenancy**
 - Name in English, optional name in Bangla. Phone, NID and other documents, rent, advance.
@@ -49,7 +49,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - The cron endpoint must be safe to call twice. A reminder log prevents sending the same one again, and a missed reminder is caught on the next call.
 
 ## Data model (draft)
-- **User**: email, password hash, role, status (Pending / Approved).
+- **User**: email, password hash, role, status (Pending / Approved / Rejected / Disabled).
 - **Floor**, **Flat**: unique flat code.
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
 - **Document**: tenant files. Private storage; the database keeps only the file key.
@@ -77,8 +77,10 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] Health check endpoint that reads from the database, safe server shutdown
 
 **Phase 2 — Admin login and building**
-- [ ] Admin login (JWT in httpOnly cookie), roles
-- [ ] Add floors and flats
+- [x] Create the first SUPER_ADMIN (manual workflow, only one can exist)
+- [x] Admin login (JWT in httpOnly cookie), roles
+- [x] SUPER_ADMIN adds and disables ADMINs
+- [x] Add floors and flats
 
 **Phase 3 — Tenants**
 - [ ] Add and edit tenants, sublets, wifi, waste, meter info
@@ -115,4 +117,6 @@ Phases 1–7 solve the real problem. Phase 8 is a bonus.
 - Email provider for signup codes (phase 8), for example Resend.
 - Private file storage provider.
 - Check whether Imo supports a prefilled message link.
-- Is there a ground floor to rent? Is the 5-floor limit enough?
+- Is the 5-floor limit enough? (It is a setting, so it can change.)
+- Admins cannot change their own password yet (add a change-password endpoint).
+- When the backend is deployed: set `JWT_SECRET` (long and random) and `TRUST_PROXY_HOPS` (usually 1) in the hosting settings.

@@ -6,6 +6,10 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   FRONTEND_URL: z.url(),
   DATABASE_URL: z.url(),
+  // The key that signs login cookies. Long and random, and different on every server.
+  JWT_SECRET: z.string().min(32),
+  // How many proxies sit in front of the app (hosting usually 1, local 0). Needed to see the real visitor IP.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
 
 const parsed = envSchema.safeParse(process.env);
