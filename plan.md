@@ -17,6 +17,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Reminders: Telegram bot. An external cron service calls a protected endpoint on the backend.
 - API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` in development only. Every backend change updates it.
 - API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
+- Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
 
 ## Business rules
 **Building**
@@ -72,8 +73,8 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] CI for both repos (checks only; frontend deploys itself on Vercel)
 - [x] Scaffold backend and frontend
 - [x] Swagger API docs on the backend (development only)
-- [ ] Neon database, Prisma schema, first migration
-- [ ] Health check endpoint and a blank home page that reads from the database
+- [x] Neon database, Prisma schema, first migration
+- [x] Health check endpoint that reads from the database, safe server shutdown
 
 **Phase 2 — Admin login and building**
 - [ ] Admin login (JWT in httpOnly cookie), roles
@@ -98,6 +99,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [ ] To-let reminders with reminder log
 
 **Phase 7 — Public website**
+- [ ] Start of frontend work: a blank home page that reads the backend health
 - [ ] Landing page with house photos and a Login button
 
 **Phase 8 — Tenant signup (later, if needed)**
