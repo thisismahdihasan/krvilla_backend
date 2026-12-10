@@ -1,0 +1,34 @@
+name: Apply migrations
+
+# Run this by hand (Actions tab, "Apply migrations", Run workflow) after a migration branch
+# was reviewed and merged. It runs every migration that the database has not seen yet.
+# It only runs from main, so unreviewed SQL can never reach the database.
+on:
+  workflow_dispatch:
+
+# Two runs at the same time could fight over the same database
+concurrency:
+  group: apply-migrations
+
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version is read from "packageManager" in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations
+        run: pnpm prisma migrate deploy

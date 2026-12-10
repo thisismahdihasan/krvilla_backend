@@ -62,6 +62,7 @@ Each module folder holds: `*.routes.ts` (URLs only), `*.controller.ts` (reads re
 - Anything that writes more than one money-related row runs inside a single `prisma.$transaction`.
 - Derived values (remaining amount, Paid / Partial / Overdue, completion %) are calculated when read. Never stored.
 - Dates are stored in UTC. Business logic about months and due dates uses Asia/Dhaka.
+- Schema changes go through migrations: run the "Create migration" workflow, review and merge the SQL, then run the "Apply migrations" workflow. Never change tables by hand and never edit a migration that was already applied.
 
 ## Security rules
 - Passwords hashed with bcrypt or argon2.
