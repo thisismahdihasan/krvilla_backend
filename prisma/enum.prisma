@@ -8,6 +8,8 @@ enum UserStatus {
   PENDING
   APPROVED
   REJECTED
+  // An admin who was switched off. They cannot log in, but their history stays.
+  DISABLED
 }
 
 enum FlatSide {
