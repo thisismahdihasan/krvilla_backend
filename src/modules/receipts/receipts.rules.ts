@@ -36,3 +36,12 @@ export function receiptAmounts(amountDue: number, payments: PaymentOfMonth[], pa
 
   return { paidBefore, paidNow: payment.amount, totalPaid, remaining: Math.max(0, amountDue - totalPaid) };
 }
+
+export type ReceiptStamp = "PAID" | "PARTIAL" | "CANCELLED";
+
+// The stamp on a receipt. It is decided by the numbers right after that payment, not by today's numbers,
+// so an old receipt never changes when a later payment comes in. Only voiding changes it, to "cancelled".
+export function receiptStamp(remaining: number, voided: boolean): ReceiptStamp {
+  if (voided) return "CANCELLED";
+  return remaining > 0 ? "PARTIAL" : "PAID";
+}

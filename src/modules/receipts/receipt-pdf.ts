@@ -3,7 +3,8 @@ import type { PaymentSource, ReceiptLanguage } from "../../generated/prisma/enum
 import { drawText, lineHeight, measureText, wrapText } from "../../lib/pdf/shaped-text";
 import { AMOUNT_ROW_HEIGHT, COLORS, INNER_WIDTH, loadReceiptFonts, PAGE, type ReceiptFonts, VALUE_X } from "./receipt-style";
 import { formatDay, formatMomentDay, formatMonth, formatTaka, RECEIPT_WORDS } from "./receipt-text";
-import type { ReceiptAmounts } from "./receipts.rules";
+import { drawCancelledStamp, drawStatusStamp } from "./receipt-stamps";
+import { receiptStamp, type ReceiptAmounts } from "./receipts.rules";
 
 // Draws the receipt PDF. The layout is the sample Mahdi approved (A5, Hind Siliguri, green brand colors).
 
@@ -33,7 +34,7 @@ export async function buildReceiptPdf(receipt: ReceiptData): Promise<Buffer> {
   y = drawTenantInfo(doc, fonts, receipt, y);
   y = drawAmounts(doc, fonts, receipt, y);
   drawPaymentMethod(doc, fonts, receipt, y);
-  if (receipt.voided) drawCancelledStamp(doc, fonts, receipt);
+  drawStamp(doc, fonts, receipt, y);
   drawFooter(doc, fonts, receipt);
 
   doc.end();
@@ -179,21 +180,14 @@ function drawPaymentMethod(doc: PDFKit.PDFDocument, fonts: ReceiptFonts, receipt
   });
 }
 
-// A big see-through "বাতিল" / "CANCELLED" across the middle of the page
-function drawCancelledStamp(doc: PDFKit.PDFDocument, fonts: ReceiptFonts, receipt: ReceiptData) {
-  const words = RECEIPT_WORDS[receipt.language];
-  const size = receipt.language === "BN" ? 64 : 50;
-  const centerY = 372;
-  const stampWidth = measureText(fonts.bold, words.cancelledStamp, size);
-  doc.save();
-  doc.opacity(0.22);
-  doc.rotate(-24, { origin: [PAGE.width / 2, centerY] });
-  drawText(doc, fonts.bold, words.cancelledStamp, (PAGE.width - stampWidth) / 2, centerY, {
-    size,
-    color: COLORS.danger,
-    middle: true,
-  });
-  doc.restore();
+// The stamp is decided as of this payment, so an old receipt never changes (see receiptStamp)
+function drawStamp(doc: PDFKit.PDFDocument, fonts: ReceiptFonts, receipt: ReceiptData, paymentMethodTop: number) {
+  const stamp = receiptStamp(receipt.amounts.remaining, receipt.voided !== null);
+  if (stamp === "CANCELLED") {
+    drawCancelledStamp(doc, fonts, receipt.language);
+  } else {
+    drawStatusStamp(doc, fonts, receipt.language, stamp, paymentMethodTop);
+  }
 }
 
 function drawFooter(doc: PDFKit.PDFDocument, fonts: ReceiptFonts, receipt: ReceiptData) {
