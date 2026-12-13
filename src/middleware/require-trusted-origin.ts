@@ -4,32 +4,30 @@ import { ForbiddenError } from "../lib/app-error";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const trustedOrigins = new Set([new URL(env.FRONTEND_URL).origin]);
-if (env.NODE_ENV !== "production") {
-  // The Swagger page (development only) lives on the API itself and needs to call it
-  trustedOrigins.add(`http://localhost:${env.PORT}`);
-}
+const frontendOrigin = new URL(env.FRONTEND_URL).origin;
 
 // The login cookie is sent by the browser on its own, so another website could try to
-// make a request in the admin's name. Every request that changes data must come from our own website.
+// make a request in the admin's name. Every request that changes data must come from our own website,
+// or from a page this API serves itself (the Swagger docs and their login page).
 export function requireTrustedOrigin(req: Request, _res: Response, next: NextFunction) {
   if (SAFE_METHODS.has(req.method)) {
     next();
     return;
   }
 
-  const origin = req.get("origin") ?? refererOrigin(req.get("referer"));
-  if (!origin || !trustedOrigins.has(origin)) {
+  const origin = req.get("origin") ?? req.get("referer");
+  if (!origin || !isTrustedOrigin(origin, req.get("host"))) {
     throw new ForbiddenError("Request not allowed from this website");
   }
   next();
 }
 
-function refererOrigin(referer: string | undefined): string | undefined {
-  if (!referer) return undefined;
+// Compares only the host (name and port), so it works the same behind the hosting proxy
+function isTrustedOrigin(address: string, apiHost: string | undefined): boolean {
   try {
-    return new URL(referer).origin;
+    const url = new URL(address);
+    return url.origin === frontendOrigin || url.host === apiHost;
   } catch {
-    return undefined;
+    return false;
   }
 }

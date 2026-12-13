@@ -23,10 +23,8 @@ app.use(cookieParser());
 // Every API endpoint lives under /api/v1. The version changes only when an endpoint breaks old clients.
 app.use("/api/v1", requireTrustedOrigin, apiRouter);
 
-// The API docs describe every endpoint, so they are not served in production
-if (env.NODE_ENV !== "production") {
-  app.use("/docs", docsRouter);
-}
+// The API docs, for logged-in admins only (in production too)
+app.use("/docs", docsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

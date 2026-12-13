@@ -92,4 +92,6 @@ enum AuditAction {
   DELETED
   VIEWED
   DOWNLOADED
+  // A wrong rent payment was cancelled with a reason. The row stays, but no longer counts.
+  PAYMENT_VOIDED
 }
