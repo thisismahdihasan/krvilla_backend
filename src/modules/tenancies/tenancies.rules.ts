@@ -1,3 +1,4 @@
+import type { AdvanceStatus } from "../../generated/prisma/enums";
 import { BadRequestError, ConflictError } from "../../lib/app-error";
 
 // Small business rules for tenancies, kept free of the database so they are easy to test.
@@ -59,6 +60,68 @@ export function describeChanges(
     }
   }
   return changes;
+}
+
+type MoveOutState = {
+  status: "ACTIVE" | "LEFT";
+  // Days are text like "2026-12-01"
+  moveInDate: string;
+  moveOutDate: string | null;
+  toLetPosted: boolean;
+};
+
+// The move-out day can be set or changed at any time, also ahead of time
+export function findMoveOutProblems(state: MoveOutState): string[] {
+  const problems: string[] = [];
+  if (state.moveOutDate !== null && state.moveOutDate < state.moveInDate) {
+    problems.push("The move-out day cannot be before the move-in day");
+  }
+  if (state.toLetPosted && state.moveOutDate === null) {
+    problems.push("Set the move-out day before marking the to-let sign as up");
+  }
+  if (state.status === "LEFT" && state.moveOutDate === null) {
+    problems.push("A tenant who has left must keep their move-out day");
+  }
+  return problems;
+}
+
+type LeavingTenancy = {
+  status: "ACTIVE" | "LEFT";
+  activeSubletCount: number;
+  moveInDate: string;
+  savedMoveOutDate: string | null;
+  // null when no advance is recorded
+  advanceStatus: AdvanceStatus | null;
+};
+
+// Checks "Mark as left" and returns the move-out day to save: the one sent, else the one already saved.
+// The day cannot be in the future, because the tenant has not left yet.
+// Sublet tenants live under the main tenant, so they leave first.
+// An advance we still hold is settled first (adjusted, refunded or forfeited), so no money is forgotten.
+export function pickLeaveDay(tenancy: LeavingTenancy, sentMoveOutDate: string | undefined, today: string): string {
+  if (tenancy.status === "LEFT") {
+    throw new ConflictError("This tenant has already left");
+  }
+  if (tenancy.activeSubletCount > 0) {
+    throw new ConflictError(
+      `This tenant still has ${countOf(tenancy.activeSubletCount, "sublet tenant")} living here. Mark them as left first.`,
+    );
+  }
+  if (tenancy.advanceStatus === "HELD") {
+    throw new ConflictError("We still hold this tenant's advance. Adjust, refund or forfeit it first.");
+  }
+
+  const moveOutDate = sentMoveOutDate ?? tenancy.savedMoveOutDate;
+  if (moveOutDate === null) {
+    throw new BadRequestError("Send the day the tenant left (moveOutDate)");
+  }
+  if (moveOutDate > today) {
+    throw new BadRequestError(`The move-out day ${moveOutDate} is in the future. Mark the tenant as left on or after that day.`);
+  }
+  if (moveOutDate < tenancy.moveInDate) {
+    throw new BadRequestError("The move-out day cannot be before the move-in day");
+  }
+  return moveOutDate;
 }
 
 type MainTenancy = {

@@ -1,13 +1,36 @@
+// The advance a main tenant pays when moving in. One per tenancy.
+// HELD: we still hold it. ADJUSTED: it paid (part of) a month's rent, and any leftover may have been returned.
+// FORFEITED: kept, because the tenant left without notice.
+// REFUNDED: given back, because the tenant paid the last month's rent as usual.
 model Advance {
-  id        String        @id @default(cuid())
-  tenancyId String        @unique
-  amount    Int
-  status    AdvanceStatus @default(HELD)
-  receivedOn DateTime     @db.Date
-  settledOn DateTime?     @db.Date
-  note      String?
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id         String        @id @default(cuid())
+  tenancyId  String        @unique
+  amount     Int
+  status     AdvanceStatus @default(HELD)
+  receivedOn DateTime      @db.Date
+  // The day it was adjusted, forfeited or refunded. Empty while HELD.
+  settledOn  DateTime?     @db.Date
+  note       String?
+
+  // Money given back. ADJUSTED: the part left after the rent (advance 9000, last rent 8500: 500 back).
+  // REFUNDED: the whole advance, or less when part is kept with a note.
+  // Both are set together, only for an ADJUSTED or REFUNDED advance. A REFUNDED advance always has them.
+  refundAmount Int?
+  refundedOn   DateTime? @db.Date
+  // Taka of the advance we keep for ourselves, set when it is settled: all of it when FORFEITED,
+  // the part not given back when REFUNDED, or the leftover not given back after an adjustment.
+  // Empty while HELD or when nothing is kept. The income report shows it on its own line.
+  keptAmount   Int?
+  // Why it was forfeited, or why part of the money was kept
+  settledNote  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+
+  // The income report reads advances by these days
+  @@index([receivedOn])
+  @@index([refundedOn])
+  @@index([settledOn])
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { rentChargeDetailSchema, rentChargeSummarySchema, rentPaymentSchema } from "../rent-charges/rent-charges.validation";
 
-// ADVANCE_ADJUSTMENT is not here: it comes with the "Adjust from advance" button in phase 5
+// ADVANCE_ADJUSTMENT is not here: only the "Adjust from advance" button makes such a payment
 const paymentSourceSchema = z.enum(["CASH", "BKASH", "NAGAD"]);
 
 const SOURCES_WITH_TRX_ID = ["BKASH", "NAGAD"];

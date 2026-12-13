@@ -75,3 +75,14 @@ describe("updateTenancyBodySchema", () => {
     assert.equal(updateTenancyBodySchema.safeParse({ nameBn: null }).success, true);
   });
 });
+
+describe("updateTenancyBodySchema move-out fields", () => {
+  it("accepts a move-out day, clearing it with null, and the to-let flag", () => {
+    assert.equal(updateTenancyBodySchema.safeParse({ moveOutDate: "2027-03-31", toLetPosted: true }).success, true);
+    assert.equal(updateTenancyBodySchema.safeParse({ moveOutDate: null }).success, true);
+  });
+
+  it("refuses a move-out day that is not a real day", () => {
+    assert.equal(updateTenancyBodySchema.safeParse({ moveOutDate: "2027-02-30" }).success, false);
+  });
+});

@@ -7,6 +7,8 @@ import {
   assertNoActiveMainTenant,
   describeChanges,
   findBillProblems,
+  findMoveOutProblems,
+  pickLeaveDay,
   resolveBills,
 } from "./tenancies.rules";
 
@@ -126,5 +128,62 @@ describe("assertCanDeleteTenancy", () => {
       () => assertCanDeleteTenancy({ ...nothingLinked, hasAdvance: true, subletCount: 2 }),
       (error) => error instanceof ConflictError && error.message.includes("money is linked to them: an advance"),
     );
+  });
+});
+
+describe("findMoveOutProblems", () => {
+  const living = { status: "ACTIVE" as const, moveInDate: "2026-01-01", moveOutDate: null, toLetPosted: false };
+
+  it("allows a move-out day ahead of time, with the to-let sign up", () => {
+    assert.deepEqual(findMoveOutProblems({ ...living, moveOutDate: "2027-03-31", toLetPosted: true }), []);
+  });
+
+  it("refuses a move-out day before the move-in day", () => {
+    assert.equal(findMoveOutProblems({ ...living, moveOutDate: "2025-12-31" }).length, 1);
+  });
+
+  it("needs a move-out day for the to-let sign", () => {
+    assert.equal(findMoveOutProblems({ ...living, toLetPosted: true }).length, 1);
+  });
+
+  it("does not let a tenant who left lose their move-out day", () => {
+    assert.equal(findMoveOutProblems({ ...living, status: "LEFT" }).length, 1);
+  });
+});
+
+describe("pickLeaveDay", () => {
+  const tenant = {
+    status: "ACTIVE" as const,
+    activeSubletCount: 0,
+    moveInDate: "2026-01-01",
+    savedMoveOutDate: null,
+    advanceStatus: null,
+  };
+  const today = "2027-03-31";
+
+  it("uses the day sent, else the day already saved", () => {
+    assert.equal(pickLeaveDay(tenant, "2027-03-30", today), "2027-03-30");
+    assert.equal(pickLeaveDay({ ...tenant, savedMoveOutDate: "2027-03-31" }, undefined, today), "2027-03-31");
+  });
+
+  it("needs a move-out day", () => {
+    assert.throws(() => pickLeaveDay(tenant, undefined, today), BadRequestError);
+  });
+
+  it("waits until an advance we still hold is settled", () => {
+    assert.throws(() => pickLeaveDay({ ...tenant, advanceStatus: "HELD" }, "2027-03-30", today), ConflictError);
+    for (const advanceStatus of ["ADJUSTED", "FORFEITED", "REFUNDED"] as const) {
+      assert.equal(pickLeaveDay({ ...tenant, advanceStatus }, "2027-03-30", today), "2027-03-30");
+    }
+  });
+
+  it("refuses a day in the future or before the move-in day", () => {
+    assert.throws(() => pickLeaveDay(tenant, "2027-04-01", today), BadRequestError);
+    assert.throws(() => pickLeaveDay(tenant, "2025-12-31", today), BadRequestError);
+  });
+
+  it("refuses a tenant who already left, and a main tenant whose sublet tenants still live here", () => {
+    assert.throws(() => pickLeaveDay({ ...tenant, status: "LEFT" }, "2027-03-30", today), ConflictError);
+    assert.throws(() => pickLeaveDay({ ...tenant, activeSubletCount: 1 }, "2027-03-30", today), ConflictError);
   });
 });

@@ -23,6 +23,7 @@ import {
   type ChangeValue,
   describeChanges,
   findBillProblems,
+  findMoveOutProblems,
   resolveBills,
 } from "./tenancies.rules";
 import type { CreateTenancyBody, ListTenanciesQuery, UpdateTenancyBody } from "./tenancies.validation";
@@ -68,6 +69,8 @@ export async function addTenancy(actorId: string, body: CreateTenancyBody) {
       meterNumber: body.meterNumber ?? null,
       ...bills,
       moveInDate: dateFromDateOnly(body.moveInDate),
+      moveOutDate: null,
+      toLetPosted: false,
       notes: body.notes ?? null,
     });
     return formatDetail(tenancy);
@@ -90,9 +93,12 @@ export async function editTenancy(actorId: string, id: string, body: UpdateTenan
   }
 
   const after = applyChanges(current, body);
-  const billProblems = findBillProblems(after);
-  if (billProblems.length > 0) {
-    throw new BadRequestError(billProblems.map((problem) => problem.message).join(". "));
+  const problems = [
+    ...findBillProblems(after).map((problem) => problem.message),
+    ...findMoveOutProblems({ ...comparableDays(after), status: current.status, toLetPosted: after.toLetPosted }),
+  ];
+  if (problems.length > 0) {
+    throw new BadRequestError(problems.join(". "));
   }
 
   const changes = describeChanges(comparable(current), comparable(after));
@@ -145,7 +151,9 @@ async function checkSubletTarget(mainTenancyId: string, flatId: string) {
 }
 
 // Fields missing from the request keep their current value. null clears an optional field.
+// Clearing the move-out day also takes the to-let sign down: there is no move-out to put it up for.
 function applyChanges(current: TenancyFields, body: UpdateTenancyBody): TenancyFields {
+  const moveOutDate = body.moveOutDate === undefined ? current.moveOutDate : dateOrNull(body.moveOutDate);
   const bills = resolveBills({
     hasWifi: body.hasWifi ?? current.hasWifi,
     wifiFee: body.wifiFee === undefined ? current.wifiFee : body.wifiFee,
@@ -162,13 +170,26 @@ function applyChanges(current: TenancyFields, body: UpdateTenancyBody): TenancyF
     meterNumber: body.meterNumber === undefined ? current.meterNumber : body.meterNumber,
     ...bills,
     moveInDate: body.moveInDate ? dateFromDateOnly(body.moveInDate) : current.moveInDate,
+    moveOutDate,
+    toLetPosted: body.toLetPosted ?? (moveOutDate === null ? false : current.toLetPosted),
     notes: body.notes === undefined ? current.notes : body.notes,
   };
 }
 
+function dateOrNull(day: string | null) {
+  return day === null ? null : dateFromDateOnly(day);
+}
+
 // Dates become "2026-12-01" so two dates on the same day count as equal
+function comparableDays(fields: { moveInDate: Date; moveOutDate: Date | null }) {
+  return {
+    moveInDate: dateOnlyFromDate(fields.moveInDate),
+    moveOutDate: fields.moveOutDate ? dateOnlyFromDate(fields.moveOutDate) : null,
+  };
+}
+
 function comparable(fields: TenancyFields): Record<string, ChangeValue> {
-  return { ...fields, moveInDate: dateOnlyFromDate(fields.moveInDate) };
+  return { ...fields, ...comparableDays(fields) };
 }
 
 function formatSummary(row: TenancySummaryRow) {

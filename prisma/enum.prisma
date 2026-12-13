@@ -45,6 +45,8 @@ enum AdvanceStatus {
   HELD
   ADJUSTED
   FORFEITED
+  // Given back in full (or part kept, with a note). The tenant paid the last month's rent as usual.
+  REFUNDED
 }
 
 enum PaymentSource {
@@ -85,6 +87,10 @@ enum AuditAction {
   RENT_AMOUNT_CHANGED
   ADVANCE_ADJUSTED
   ADVANCE_FORFEITED
+  ADVANCE_REFUNDED
+  // A wrong refund or forfeit was voided with a reason. The advance went back to HELD.
+  ADVANCE_REFUND_VOIDED
+  ADVANCE_FORFEIT_VOIDED
   USER_APPROVED
   USER_REJECTED
   // Tenant documents: a new file swapped in, a file removed, a file opened or saved by an admin

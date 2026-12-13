@@ -67,7 +67,8 @@ export const createTenancyBodySchema = z
   })
   .meta({ id: "CreateTenancyBody" });
 
-// Every field is optional. null clears an optional field. The flat, main tenant and status cannot change here.
+// Every field is optional. null clears an optional field. The flat, main tenant and status cannot change here:
+// a tenant leaves with the "Mark as left" endpoint.
 export const updateTenancyBodySchema = z
   .object({
     receiptNameOn: receiptNameOnSchema.optional(),
@@ -82,6 +83,11 @@ export const updateTenancyBodySchema = z
     hasWaste: z.boolean().optional(),
     wasteFee: takaSchema.nullable().optional().meta({ description: feeDescription }),
     moveInDate: daySchema.optional(),
+    moveOutDate: daySchema.nullable().optional().meta({
+      description:
+        "Can be set any time, also ahead (the day the tenant will leave). null clears it, which also sets toLetPosted to false.",
+    }),
+    toLetPosted: z.boolean().optional().meta({ description: "True once the to-let sign is up. Needs a move-out day." }),
     notes: notesSchema.nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, { message: "Send at least one field to change" })
@@ -93,6 +99,20 @@ export const listTenanciesQuerySchema = z.object({
 });
 
 export const tenancyIdParamsSchema = z.object({ id: z.string().min(1) });
+
+export const leaveTenancyBodySchema = z
+  .object({
+    moveOutDate: daySchema.optional().meta({
+      description: "The day the tenant left. Leave empty to use the move-out day already saved. Cannot be in the future.",
+    }),
+  })
+  .meta({ id: "LeaveTenancyBody" });
+
+export const undoLeaveTenancyBodySchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500).meta({ example: "Pressed Mark as left on the wrong tenant" }),
+  })
+  .meta({ id: "UndoLeaveTenancyBody" });
 
 const personSchema = z.object({ id: z.string(), nameEn: z.string(), status: statusSchema });
 const flatSchema = z.object({ id: z.string(), code: z.string().meta({ example: "1A" }) });
@@ -135,3 +155,5 @@ export const tenancyDetailSchema = tenancySummarySchema
 export type CreateTenancyBody = z.infer<typeof createTenancyBodySchema>;
 export type UpdateTenancyBody = z.infer<typeof updateTenancyBodySchema>;
 export type ListTenanciesQuery = z.infer<typeof listTenanciesQuerySchema>;
+export type LeaveTenancyBody = z.infer<typeof leaveTenancyBodySchema>;
+export type UndoLeaveTenancyBody = z.infer<typeof undoLeaveTenancyBodySchema>;

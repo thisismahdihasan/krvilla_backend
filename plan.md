@@ -31,7 +31,9 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Sublet: the sub-tenant pays the main tenant. The record is linked to the main tenancy. The admin chooses whose name goes on the receipt.
 - Wifi: yes/no and fee. Waste bill: yes/no and fee.
 - Electricity: PREPAID or POSTPAID. Prepaid is the tenant's own business and is not tracked (the meter number can be stored). Postpaid bills are tracked per month and paid to us.
-- Move-out date can be set at any time. A to-let flag records that the sign is up.
+- Move-out date can be set at any time. A to-let flag records that the sign is up. Clearing the move-out date takes the to-let flag down.
+- "Mark as left" makes the tenant LEFT, on a move-out day that is not in the future. A main tenant's sublet tenants must leave first, and an advance we still hold must be adjusted, refunded or forfeited first. After that the Generate button makes no charges for them and the flat is free for a new main tenant. Old charges, payments, the advance and documents stay. A person who comes back later gets a new tenant record.
+- If "Mark as left" was pressed by mistake, the super admin can undo it with a reason (written to the audit log). A main tenant comes back only if no other main tenant lives in the flat now. A sublet tenant comes back only under an active main tenant, so the main tenant comes back first. The move-out day, the advance and money records stay as they are. Rent for the months in between is not made by itself.
 - A tenant added by mistake can be deleted by the SUPER_ADMIN only, and only while no money is linked: no rent payment (a voided one counts too), no advance, no utility bill. Their unpaid rent charges and documents (files in R2 too) are deleted with them. A main tenant's sublet tenants must be deleted first. The delete is written to the AuditLog.
 
 **Rent**
@@ -47,9 +49,18 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Advance**
 - A new tenant pays advance (usually one month's rent) plus the first month's rent by the 10th.
-- Leaves with notice: the last month's rent is covered by the advance. The admin presses an "Adjust from advance" button. The receipt says "Adjusted from advance".
-- Leaves without notice: the advance is kept (Forfeited). The month's rent was already paid.
-- If advance and the last month's rent are not equal, the admin adjusts by hand with a note.
+- The admin records the advance (amount and day) for an active main tenant, one per tenant. A sublet tenant pays the main tenant, so no advance is recorded for them. A typing mistake can be fixed with a reason while the advance is still held.
+- Leaves with notice: the last month's rent is covered by the advance. The admin presses an "Adjust from advance" button for that month. It becomes one payment with its own receipt that says "Adjusted from advance", and it never pays more than what is left of the month.
+- If the advance is bigger than that, the rest is given back, and the refund amount and day are saved (advance 9,000, last rent 8,500: 500 back). Keeping part of it needs a note. If the advance is smaller, the tenant pays the rest as usual.
+- Leaves without notice: the advance is kept (Forfeited), with a reason. The month's rent was already paid.
+- Pays the last month's rent as usual: the admin presses "Refund advance" and the whole advance is given back (Refunded), with the amount and day saved. Giving back less needs a note saying why the rest is kept. No rent payment or receipt is made, and the income report shows it as a refund.
+- Voiding the adjustment payment puts the advance back to Held and clears its refund, so it can be adjusted again.
+- A refund or a forfeit saved by mistake can be voided by the super admin with a reason. The advance goes back to Held, so the right refund (or adjustment) can be saved again, and its kept amount drops out of the report. Nothing is deleted: the old values and the reason stay in the audit log.
+- Whatever part of the advance we keep (all of it when forfeited, or the part not given back after a refund or an adjustment) is saved as the kept amount, so it can be seen later.
+
+**Reports**
+- Monthly income report: the money that came in each month, counted by the day it came. Rent by cash, bKash and Nagad, and new advances. Rent paid from an advance is shown on its own and not counted again, because the advance was counted in the month it came. Refunds are money going out. Voided payments do not count.
+- Advance money we keep is shown on its own line ("advance kept") in the month it was decided, and listed per tenant and flat with the note saying why (advance 9,000, refunded 8,000: 1,000 kept). It is not counted as new money again, because the advance was counted when it came.
 
 **Reminders**
 - When a move-out date is set, the Telegram bot reminds the admin to put up the to-let sign, starting 25–30 days before, once or twice a day, until the admin marks the sign as up.
@@ -60,7 +71,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **Floor**, **Flat**: unique flat code.
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
 - **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
-- **Advance**: amount, status (Held / Adjusted / Forfeited).
+- **Advance**: amount, day received, status (Held / Adjusted / Forfeited / Refunded), the day it was settled, refund amount and day, the kept amount, and the reason it was forfeited or part of it kept.
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / Nagad / advance adjustment), paid date, TrxID, note, receipt token, receipt language, and when, why and by whom it was voided.
 - **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.
@@ -116,8 +127,9 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [ ] Receipt page on the website (picture, language switch, Download PDF) and share buttons
 
 **Phase 5 — Advance, move-out and bills**
-- [ ] Advance records and adjust-from-advance
-- [ ] Move-out date and forfeiting
+- [x] Advance records and adjust-from-advance (with refund amount and day)
+- [x] Move-out date, forfeiting, refunding and "Mark as left" (with a super admin undo)
+- [x] Monthly income report
 - [ ] Postpaid electricity, wifi and waste bills
 
 **Phase 6 — Reminders**
