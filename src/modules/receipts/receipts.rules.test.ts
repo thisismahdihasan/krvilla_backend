@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { receiptAmounts, receiptNumber } from "./receipts.rules";
+import { receiptAmounts, receiptNumber, receiptStamp } from "./receipts.rules";
 
 const earlier = { id: "pay-a", amount: 3000, createdAt: new Date("2026-12-05T05:00:00Z"), voidedAt: null };
 const thisOne = { id: "cmj4x8k2p0001qz4f7q2k9x", amount: 5000, createdAt: new Date("2026-12-13T06:00:00Z"), voidedAt: null };
@@ -38,5 +38,25 @@ describe("receiptAmounts", () => {
 
   it("fails loudly when the payment is not in the list", () => {
     assert.throws(() => receiptAmounts(8500, [earlier], thisOne.id));
+  });
+});
+
+describe("receiptStamp", () => {
+  it("is paid when nothing was left after this payment", () => {
+    assert.equal(receiptStamp(0, false), "PAID");
+  });
+
+  it("is partial when money was still due after this payment", () => {
+    assert.equal(receiptStamp(500, false), "PARTIAL");
+  });
+
+  it("is cancelled for a voided payment, even one that paid the month in full", () => {
+    assert.equal(receiptStamp(0, true), "CANCELLED");
+    assert.equal(receiptStamp(500, true), "CANCELLED");
+  });
+
+  it("keeps an old partial receipt partial after a later payment finishes the month", () => {
+    const amounts = receiptAmounts(8500, [earlier, thisOne, { ...later, amount: 500 }], earlier.id);
+    assert.equal(receiptStamp(amounts.remaining, false), "PARTIAL");
   });
 });

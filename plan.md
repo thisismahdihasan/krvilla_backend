@@ -72,6 +72,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - The backend generates the PDF (A5) with the Hind Siliguri font embedded, the same font for Bangla and English. HarfBuzz shapes the Bangla letters and each letter is drawn as a shape, because pdfkit alone gets some Bangla letters wrong (like ে in ডিসেম্বর). The cost: text in the PDF cannot be selected.
 - Each receipt shows: receipt number (KRV- and the end of the payment id), date, tenant, flat, month, monthly rent, paid before, paid now, total paid, remaining, and how it was paid (with TrxID). Header: K.R Villa, address and mobile. No signature; the footer says it is computer-generated.
 - A voided payment's receipt still opens, stamped "বাতিল" / "CANCELLED" with the date and reason.
+- Every other receipt has a small stamp: "পরিশোধিত" / "PAID" in green when the month was fully paid after that payment, "আংশিক" / "PARTIAL" in red when money was still due. It is decided as of that payment, so an old receipt never changes when a later payment comes in.
 - Bangla receipts use Bangla digits and month names from standard formatting, not AI translation. Names are stored in two fields instead.
 - Receipts are shared by a link with a long random token. Buttons: WhatsApp, Imo (if Imo supports a prefilled message, otherwise copy link).
 - The shared link opens a receipt page on the website (`krvilla.com`), not a raw PDF. The page shows the receipt as a picture (PNG), because Android phones cannot show a PDF inside the page. At the top is a "বাংলা | English" switch; it starts in the tenant's receipt language. Below is a "Download PDF" button for the language shown. No login needed.
@@ -111,7 +112,7 @@ The website and the receipt use the same colors, so they look like one brand. Th
 **Phase 4 — Rent and receipts** (the main pain point)
 - [x] Rent charges, partial payments, change-amount with reason, void with reason
 - [x] Receipt PDF in Bangla and English, opened by a link with a long random token
-- [ ] Receipt as a PNG picture (same token, same `lang` choice as the PDF), for the receipt page
+- [x] Receipt as a PNG picture (same token, same `lang` choice as the PDF), for the receipt page
 - [ ] Receipt page on the website (picture, language switch, Download PDF) and share buttons
 
 **Phase 5 — Advance, move-out and bills**

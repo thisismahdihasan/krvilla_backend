@@ -1,4 +1,5 @@
 import type { PaymentSource, ReceiptLanguage } from "../../generated/prisma/enums";
+import type { ReceiptStamp } from "./receipts.rules";
 
 // Every word printed on a receipt, in both languages.
 // Numbers, dates and month names come from the standard Intl formatting (Bangla digits on Bangla receipts),
@@ -24,7 +25,7 @@ type ReceiptWords = {
   trxId: string;
   sources: Record<PaymentSource, string>;
   footer: string;
-  cancelledStamp: string;
+  stamps: Record<ReceiptStamp, string>;
   cancelledLine: (date: string, reason: string) => string;
 };
 
@@ -50,7 +51,7 @@ export const RECEIPT_WORDS: Record<ReceiptLanguage, ReceiptWords> = {
     // "হাতে নগদ" for cash, so it is never mixed up with the Nagad wallet
     sources: { CASH: "হাতে নগদ", BKASH: "বিকাশ", NAGAD: "নগদ (Nagad)", ADVANCE_ADJUSTMENT: "অগ্রিম থেকে সমন্বয়" },
     footer: "কম্পিউটারে তৈরি রসিদ",
-    cancelledStamp: "বাতিল",
+    stamps: { PAID: "পরিশোধিত", PARTIAL: "আংশিক", CANCELLED: "বাতিল" },
     cancelledLine: (date, reason) => `এই রসিদ ${date} তারিখে বাতিল করা হয়েছে। কারণ: ${reason}`,
   },
   EN: {
@@ -73,7 +74,7 @@ export const RECEIPT_WORDS: Record<ReceiptLanguage, ReceiptWords> = {
     trxId: "TrxID",
     sources: { CASH: "Cash", BKASH: "bKash", NAGAD: "Nagad", ADVANCE_ADJUSTMENT: "Adjusted from advance" },
     footer: "Computer-generated receipt",
-    cancelledStamp: "CANCELLED",
+    stamps: { PAID: "PAID", PARTIAL: "PARTIAL", CANCELLED: "CANCELLED" },
     cancelledLine: (date, reason) => `This receipt was cancelled on ${date}. Reason: ${reason}`,
   },
 };

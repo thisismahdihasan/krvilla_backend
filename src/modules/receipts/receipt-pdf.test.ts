@@ -36,9 +36,12 @@ describe("receipt PDF", () => {
     }
   });
 
-  it("builds a Bangla, an English and a cancelled receipt", async () => {
+  it("builds a Bangla, an English, a fully paid and a cancelled receipt", async () => {
+    const fullyPaid = { paidBefore: 3500, paidNow: 5000, totalPaid: 8500, remaining: 0 };
     const files = [
       await buildReceiptPdf(receipt),
+      await buildReceiptPdf({ ...receipt, amounts: fullyPaid }),
+      await buildReceiptPdf({ ...receipt, language: "EN", tenantName: "Md. Abdul Karim", amounts: fullyPaid }),
       await buildReceiptPdf({ ...receipt, language: "EN", tenantName: "Md. Abdul Karim" }),
       await buildReceiptPdf({ ...receipt, voided: { at: new Date("2026-12-14T05:00:00Z"), reason: "ভুল পরিমাণ" } }),
     ];
