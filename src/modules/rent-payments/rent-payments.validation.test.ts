@@ -36,7 +36,7 @@ describe("recordPaymentBodySchema", () => {
     assert.deepEqual(errorFields(recordPaymentBodySchema.safeParse({ ...cashPayment, amount: 0 })), ["amount"]);
   });
 
-  it("refuses advance adjustment, which comes in phase 5", () => {
+  it("refuses advance adjustment, which only the Adjust from advance button makes", () => {
     const result = recordPaymentBodySchema.safeParse({ ...cashPayment, source: "ADVANCE_ADJUSTMENT" });
     assert.deepEqual(errorFields(result), ["source"]);
   });

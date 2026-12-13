@@ -34,7 +34,8 @@ export function registerRentPaymentsDocs(registry: OpenAPIRegistry) {
     path: "/api/v1/rent-payments/{id}/void",
     summary:
       "Void a wrong payment with a reason. It is never deleted: it stays in the month's history " +
-      "but no longer counts. Written to the audit log.",
+      "but no longer counts. Voiding a payment made from the advance puts the advance back to HELD " +
+      "and clears its refund record, so it can be adjusted again. Written to the audit log.",
     request: { params: paymentIdParamsSchema, body: { content: json(voidPaymentBodySchema) } },
     responses: {
       200: { description: "The month after the void", content: json(voidPaymentResultSchema) },

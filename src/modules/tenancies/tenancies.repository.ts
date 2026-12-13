@@ -41,8 +41,9 @@ const detailSelect = {
   updatedAt: true,
 } as const;
 
-// The fields an admin can change with the edit endpoint
+// The fields an admin can change with the edit endpoint, and the status and main tenant the checks need
 const editableSelect = {
+  status: true,
   mainTenancyId: true,
   receiptNameOn: true,
   nameEn: true,
@@ -56,6 +57,8 @@ const editableSelect = {
   hasWaste: true,
   wasteFee: true,
   moveInDate: true,
+  moveOutDate: true,
+  toLetPosted: true,
   notes: true,
 } as const;
 
@@ -72,6 +75,8 @@ export type TenancyFields = {
   hasWaste: boolean;
   wasteFee: number | null;
   moveInDate: Date;
+  moveOutDate: Date | null;
+  toLetPosted: boolean;
   notes: string | null;
 };
 

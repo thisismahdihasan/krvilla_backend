@@ -1,0 +1,116 @@
+import type { PaymentSource } from "../../generated/prisma/enums";
+import { BadRequestError } from "../../lib/app-error";
+import { monthOf } from "../rent-charges/rent-charges.rules";
+
+// The income report, kept free of the database so it is easy to test. Months are text like "2026-12".
+
+export const MAX_REPORT_MONTHS = 24;
+
+export type PaymentForReport = { paidOn: Date; amount: number; source: PaymentSource };
+export type MoneyOnDay = { day: Date; amount: number };
+
+export type IncomeAmounts = {
+  rent: { cash: number; bkash: number; nagad: number; total: number };
+  advanceReceived: number;
+  totalReceived: number;
+  advanceAdjusted: number;
+  advanceRefunded: number;
+  netReceived: number;
+};
+
+export type IncomeMonth = IncomeAmounts & { month: string };
+
+// addMonths("2026-12", 1) is "2027-01", addMonths("2026-12", -11) is "2026-01"
+export function addMonths(month: string, count: number): string {
+  const [year = 0, monthNumber = 0] = month.split("-").map(Number);
+  const index = year * 12 + (monthNumber - 1) + count;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+// Every month from the first to the last, oldest first
+export function monthsFromTo(from: string, to: string): string[] {
+  const months: string[] = [];
+  for (let month = from; month <= to; month = addMonths(month, 1)) {
+    months.push(month);
+  }
+  return months;
+}
+
+export function assertReportRange(from: string, to: string) {
+  if (from > to) {
+    throw new BadRequestError(`The first month ${from} is after the last month ${to}`);
+  }
+  if (monthsFromTo(from, to).length > MAX_REPORT_MONTHS) {
+    throw new BadRequestError(`A report can cover at most ${MAX_REPORT_MONTHS} months`);
+  }
+}
+
+// Money is counted in the month of its day: a payment by its payment day, an advance by the day it came,
+// a refund by the day it was given back. Rent paid from an advance is shown on its own and is not new money,
+// because the advance was already counted when it came.
+// The payments passed in must not include voided ones.
+export function buildIncomeReport(
+  months: string[],
+  money: { payments: PaymentForReport[]; advancesReceived: MoneyOnDay[]; refunds: MoneyOnDay[] },
+) {
+  const rows = new Map(months.map((month) => [month, emptyAmounts()]));
+  const rowOf = (day: Date) => rows.get(monthOf(day));
+
+  for (const payment of money.payments) {
+    const row = rowOf(payment.paidOn);
+    if (!row) continue;
+    if (payment.source === "CASH") row.rent.cash += payment.amount;
+    if (payment.source === "BKASH") row.rent.bkash += payment.amount;
+    if (payment.source === "NAGAD") row.rent.nagad += payment.amount;
+    if (payment.source === "ADVANCE_ADJUSTMENT") row.advanceAdjusted += payment.amount;
+  }
+  for (const advance of money.advancesReceived) {
+    const row = rowOf(advance.day);
+    if (row) row.advanceReceived += advance.amount;
+  }
+  for (const refund of money.refunds) {
+    const row = rowOf(refund.day);
+    if (row) row.advanceRefunded += refund.amount;
+  }
+
+  const monthRows: IncomeMonth[] = months.map((month) => ({ month, ...withTotals(rows.get(month) ?? emptyAmounts()) }));
+  const totals = addUp(monthRows);
+  // Newest month first, like the rent list
+  return { months: [...monthRows].reverse(), totals };
+}
+
+function emptyAmounts(): IncomeAmounts {
+  return {
+    rent: { cash: 0, bkash: 0, nagad: 0, total: 0 },
+    advanceReceived: 0,
+    totalReceived: 0,
+    advanceAdjusted: 0,
+    advanceRefunded: 0,
+    netReceived: 0,
+  };
+}
+
+// Fills in the three totals from the other numbers
+function withTotals(amounts: IncomeAmounts): IncomeAmounts {
+  const rentTotal = amounts.rent.cash + amounts.rent.bkash + amounts.rent.nagad;
+  const totalReceived = rentTotal + amounts.advanceReceived;
+  return {
+    ...amounts,
+    rent: { ...amounts.rent, total: rentTotal },
+    totalReceived,
+    netReceived: totalReceived - amounts.advanceRefunded,
+  };
+}
+
+function addUp(rows: IncomeAmounts[]): IncomeAmounts {
+  const sum = emptyAmounts();
+  for (const row of rows) {
+    sum.rent.cash += row.rent.cash;
+    sum.rent.bkash += row.rent.bkash;
+    sum.rent.nagad += row.rent.nagad;
+    sum.advanceReceived += row.advanceReceived;
+    sum.advanceAdjusted += row.advanceAdjusted;
+    sum.advanceRefunded += row.advanceRefunded;
+  }
+  return withTotals(sum);
+}

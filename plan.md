@@ -31,7 +31,8 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Sublet: the sub-tenant pays the main tenant. The record is linked to the main tenancy. The admin chooses whose name goes on the receipt.
 - Wifi: yes/no and fee. Waste bill: yes/no and fee.
 - Electricity: PREPAID or POSTPAID. Prepaid is the tenant's own business and is not tracked (the meter number can be stored). Postpaid bills are tracked per month and paid to us.
-- Move-out date can be set at any time. A to-let flag records that the sign is up.
+- Move-out date can be set at any time. A to-let flag records that the sign is up. Clearing the move-out date takes the to-let flag down.
+- "Mark as left" makes the tenant LEFT for good, on a move-out day that is not in the future. A main tenant's sublet tenants must leave first. After that the Generate button makes no charges for them and the flat is free for a new main tenant. Old charges, payments, the advance and documents stay. A person who comes back later gets a new tenant record.
 - A tenant added by mistake can be deleted by the SUPER_ADMIN only, and only while no money is linked: no rent payment (a voided one counts too), no advance, no utility bill. Their unpaid rent charges and documents (files in R2 too) are deleted with them. A main tenant's sublet tenants must be deleted first. The delete is written to the AuditLog.
 
 **Rent**
@@ -47,9 +48,14 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Advance**
 - A new tenant pays advance (usually one month's rent) plus the first month's rent by the 10th.
-- Leaves with notice: the last month's rent is covered by the advance. The admin presses an "Adjust from advance" button. The receipt says "Adjusted from advance".
-- Leaves without notice: the advance is kept (Forfeited). The month's rent was already paid.
-- If advance and the last month's rent are not equal, the admin adjusts by hand with a note.
+- The admin records the advance (amount and day) for an active main tenant, one per tenant. A sublet tenant pays the main tenant, so no advance is recorded for them. A typing mistake can be fixed with a reason while the advance is still held.
+- Leaves with notice: the last month's rent is covered by the advance. The admin presses an "Adjust from advance" button for that month. It becomes one payment with its own receipt that says "Adjusted from advance", and it never pays more than what is left of the month.
+- If the advance is bigger than that, the rest is given back, and the refund amount and day are saved (advance 9,000, last rent 8,500: 500 back). Keeping part of it needs a note. If the advance is smaller, the tenant pays the rest as usual.
+- Leaves without notice: the advance is kept (Forfeited), with a reason. The month's rent was already paid.
+- Voiding the adjustment payment puts the advance back to Held and clears its refund, so it can be adjusted again.
+
+**Reports**
+- Monthly income report: the money that came in each month, counted by the day it came. Rent by cash, bKash and Nagad, and new advances. Rent paid from an advance is shown on its own and not counted again, because the advance was counted in the month it came. Refunds are money going out. Voided payments do not count.
 
 **Reminders**
 - When a move-out date is set, the Telegram bot reminds the admin to put up the to-let sign, starting 25–30 days before, once or twice a day, until the admin marks the sign as up.
@@ -60,7 +66,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **Floor**, **Flat**: unique flat code.
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
 - **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
-- **Advance**: amount, status (Held / Adjusted / Forfeited).
+- **Advance**: amount, day received, status (Held / Adjusted / Forfeited), the day it was settled, refund amount and day, and the reason it was forfeited or part of it kept.
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / Nagad / advance adjustment), paid date, TrxID, note, receipt token, receipt language, and when, why and by whom it was voided.
 - **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.
@@ -116,8 +122,9 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [ ] Receipt page on the website (picture, language switch, Download PDF) and share buttons
 
 **Phase 5 — Advance, move-out and bills**
-- [ ] Advance records and adjust-from-advance
-- [ ] Move-out date and forfeiting
+- [x] Advance records and adjust-from-advance (with refund amount and day)
+- [x] Move-out date, forfeiting and "Mark as left"
+- [x] Monthly income report
 - [ ] Postpaid electricity, wifi and waste bills
 
 **Phase 6 — Reminders**
@@ -143,6 +150,7 @@ Phases 1–7 solve the real problem. Phase 8 is a bonus.
 - Check whether Imo supports a prefilled message link.
 - Is the 5-floor limit enough? (It is a setting, so it can change.)
 - Admins cannot change their own password yet (add a change-password endpoint).
+- A tenant who gets the whole advance back without it paying any rent (for example they paid the last month in cash) has no advance status for that yet. Decide whether to add "Refunded".
 - The "Reset database" workflow needs the four R2 values as GitHub Secrets too (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`), next to `DATABASE_URL`.
 - When the backend is deployed: set `JWT_SECRET` (long and random), `TRUST_PROXY_HOPS` (usually 1) and the four R2 values (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`) in the hosting settings.
 

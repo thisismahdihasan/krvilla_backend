@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { adminsRouter } from "../modules/admins/admins.route";
+import { advancesRouter } from "../modules/advances/advances.route";
 import { authRouter } from "../modules/auth/auth.route";
 import { buildingRouter } from "../modules/building/building.route";
 import { documentsRouter } from "../modules/documents/documents.route";
 import { healthRouter } from "../modules/health/health.route";
 import { receiptsRouter } from "../modules/receipts/receipts.route";
+import { reportsRouter } from "../modules/reports/reports.route";
 import { rentChargesRouter } from "../modules/rent-charges/rent-charges.route";
 import { rentPaymentsRouter } from "../modules/rent-payments/rent-payments.route";
 import { tenanciesRouter } from "../modules/tenancies/tenancies.route";
@@ -22,9 +24,11 @@ const moduleRoutes: ModuleRoute[] = [
   { path: "/building", router: buildingRouter },
   // Listed before /tenancies so these longer paths are matched first
   { path: "/tenancies/:tenancyId/documents", router: documentsRouter },
+  { path: "/tenancies/:tenancyId/advance", router: advancesRouter },
   { path: "/tenancies", router: tenanciesRouter },
   { path: "/rent-charges", router: rentChargesRouter },
   { path: "/rent-payments", router: rentPaymentsRouter },
+  { path: "/reports", router: reportsRouter },
   // Public: opened from the link sent to the tenant, no login
   { path: "/receipts", router: receiptsRouter },
 ];

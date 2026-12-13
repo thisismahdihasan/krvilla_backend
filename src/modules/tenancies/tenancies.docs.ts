@@ -3,6 +3,7 @@ import { z } from "zod";
 import { errorResponses, loggedIn } from "../docs/docs.common";
 import {
   createTenancyBodySchema,
+  leaveTenancyBodySchema,
   listTenanciesQuerySchema,
   tenancyDetailSchema,
   tenancyIdParamsSchema,
@@ -57,11 +58,30 @@ export function registerTenanciesDocs(registry: OpenAPIRegistry) {
     ...common,
     method: "patch",
     path: "/api/v1/tenancies/{id}",
-    summary: "Change a tenant's details. Every change is written to the audit log.",
+    summary:
+      "Change a tenant's details, also the move-out day and the to-let sign. Clearing the move-out day " +
+      "also sets toLetPosted to false. Every change is written to the audit log.",
     request: { params: tenancyIdParamsSchema, body: { content: json(updateTenancyBodySchema) } },
     responses: {
       200: { description: "The updated tenant", content: json(tenancyDetailSchema) },
       ...errorResponses(400, 401, 403, 404),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "post",
+    path: "/api/v1/tenancies/{id}/leave",
+    summary:
+      "The \"Mark as left\" button. The tenant becomes LEFT for good (a person who comes back gets a new record). " +
+      "Needs a move-out day that is not in the future. A main tenant's sublet tenants must leave first. " +
+      "After this the Generate button makes no more charges for them and the flat is free for a new main tenant. " +
+      "Old charges, payments, the advance and documents stay. It does not settle the advance: adjust or forfeit it too. " +
+      "Written to the audit log.",
+    request: { params: tenancyIdParamsSchema, body: { content: json(leaveTenancyBodySchema) } },
+    responses: {
+      200: { description: "The tenant, now LEFT", content: json(tenancyDetailSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
     },
   });
 

@@ -10,7 +10,7 @@ import { assertNotInFuture } from "./rent-payments.rules";
 import type { RecordPaymentBody, VoidPaymentBody } from "./rent-payments.validation";
 
 // A long random text. It opens the receipt without logging in, so it must be impossible to guess.
-function newReceiptToken() {
+export function newReceiptToken() {
   return randomBytes(32).toString("base64url");
 }
 
@@ -34,12 +34,14 @@ export async function recordPayment(actorId: string, body: RecordPaymentBody) {
 }
 
 // A wrong payment is never deleted. It is voided with a reason, stays in the history and stops counting.
+// Voiding a payment made from the advance undoes "Adjust from advance": the advance is HELD again.
 export async function voidPayment(actorId: string, id: string, body: VoidPaymentBody) {
   const payment = await findPaymentBasics(id);
   if (!payment) {
     throw new NotFoundError("Payment not found");
   }
-  if (payment.voidedAt !== null || !(await voidPaymentWithAudit(actorId, id, body.reason))) {
+  const reopenAdvanceOf = payment.source === "ADVANCE_ADJUSTMENT" ? payment.rentCharge.tenancyId : null;
+  if (payment.voidedAt !== null || !(await voidPaymentWithAudit(actorId, id, body.reason, reopenAdvanceOf))) {
     throw new ConflictError("This payment is already voided");
   }
   return getCharge(payment.rentChargeId);

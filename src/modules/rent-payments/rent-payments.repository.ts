@@ -1,5 +1,6 @@
 import type { PaymentSource, ReceiptLanguage } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
+import { reopenAdjustedAdvance } from "../advances/advances.adjust.repository";
 import { type ChargeTotals, lockChargeAndReadTotals, paymentSelect } from "../rent-charges/rent-charges.repository";
 
 export type NewPayment = {
@@ -46,13 +47,19 @@ export function createPaymentWithAudit(
 export function findPaymentBasics(id: string) {
   return prisma.rentPayment.findUnique({
     where: { id },
-    select: { rentChargeId: true, voidedAt: true },
+    select: { rentChargeId: true, voidedAt: true, source: true, rentCharge: { select: { tenancyId: true } } },
   });
 }
 
 // Marks the payment as voided, only if it is not voided yet. The row itself stays.
+// For a payment made from the advance, pass the tenant: their advance goes back to HELD in the same transaction.
 // Returns false when someone else voided it first.
-export function voidPaymentWithAudit(actorId: string, paymentId: string, reason: string) {
+export function voidPaymentWithAudit(
+  actorId: string,
+  paymentId: string,
+  reason: string,
+  reopenAdvanceOfTenancyId: string | null,
+) {
   return prisma.$transaction(async (tx) => {
     const result = await tx.rentPayment.updateMany({
       where: { id: paymentId, voidedAt: null },
@@ -64,6 +71,9 @@ export function voidPaymentWithAudit(actorId: string, paymentId: string, reason:
       data: { actorId, entity: "RENT_PAYMENT", entityId: paymentId, action: "PAYMENT_VOIDED", details: { reason } },
       select: { id: true },
     });
+    if (reopenAdvanceOfTenancyId) {
+      await reopenAdjustedAdvance(tx, actorId, reopenAdvanceOfTenancyId, paymentId);
+    }
     return true;
   });
 }

@@ -29,6 +29,8 @@ model RentPayment {
   voidedBy   User?      @relation("VoidedPayments", fields: [voidedById], references: [id], onDelete: Restrict)
 
   @@index([rentChargeId])
+  // The income report reads payments by this day
+  @@index([paidOn])
   @@index([transactionRef])
   @@index([recordedById])
   @@index([voidedById])
