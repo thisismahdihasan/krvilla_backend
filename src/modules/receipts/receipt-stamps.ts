@@ -44,6 +44,8 @@ export function drawStatusStamp(
   doc.rotate(-10, { origin: [left + width / 2, top + height / 2] });
   doc.roundedRect(left, top, width, height, 6).lineWidth(1.8).strokeColor(color).stroke();
   doc.roundedRect(left + 3, top + 3, width - 6, height - 6, 4).lineWidth(0.7).strokeColor(color).stroke();
-  drawText(doc, fonts.bold, word, left, top + height / 2, { size, color, align: "center", width, middle: true });
+  // Bangla letters hang from a line at the top, so they look centered when moved down a little
+  const textMiddle = top + height / 2 + (language === "BN" ? 1.5 : 0);
+  drawText(doc, fonts.bold, word, left, textMiddle, { size, color, align: "center", width, middle: true });
   doc.restore();
 }
