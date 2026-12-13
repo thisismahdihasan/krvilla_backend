@@ -1,4 +1,10 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 // A link to a private file works for 5 minutes, then it stops opening
@@ -34,6 +40,25 @@ export function createFileStorage(client: S3Client, bucket: string) {
 
     async deleteFile(key: string) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    },
+
+    // The keys of every file whose key starts with the folder, like "tenancies/".
+    // Storage sends at most 1000 keys at a time, so this asks page by page until there are no more.
+    async listFileKeys(folder: string) {
+      const keys: string[] = [];
+      let nextPage: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({ Bucket: bucket, Prefix: folder, ContinuationToken: nextPage }),
+        );
+        for (const file of page.Contents ?? []) {
+          if (file.Key) {
+            keys.push(file.Key);
+          }
+        }
+        nextPage = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (nextPage);
+      return keys;
     },
 
     // Opens the file in the browser

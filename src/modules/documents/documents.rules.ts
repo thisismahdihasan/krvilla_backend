@@ -43,6 +43,9 @@ export function assertFileAllowed(type: UploadableDocumentType, kind: FileKind |
   }
 }
 
+// Every tenant file is stored under this folder. The "Reset database" workflow empties it.
+export const DOCUMENTS_FOLDER = "tenancies/";
+
 // Example: tenancies/<tenancy id>/nid-front-<random>.jpg
 // The random part gives every upload a new key, so an old 5-minute link never shows a new file.
 export function buildStorageKey(
@@ -51,7 +54,7 @@ export function buildStorageKey(
   extension: "jpg" | "pdf",
   randomPart: string,
 ) {
-  return `tenancies/${tenancyId}/${typeSlug(type)}-${randomPart}.${extension}`;
+  return `${DOCUMENTS_FOLDER}${tenancyId}/${typeSlug(type)}-${randomPart}.${extension}`;
 }
 
 // Example: 2A-abdul-karim-nid-front.jpg. Only plain letters, digits and dashes, so any phone can save it.

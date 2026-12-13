@@ -1,18 +1,23 @@
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
 import { dateFromDateOnly, dateOnlyFromDate } from "../../lib/date-only";
-import { isUniqueViolation } from "../../lib/prisma-errors";
+import { isForeignKeyViolation, isUniqueViolation } from "../../lib/prisma-errors";
+import { deleteFilesQuietly } from "../../lib/r2";
 import {
+  countPaymentsOfTenancy,
   createTenancyWithAudit,
+  deleteTenancyWithAudit,
   findActiveMainTenancyInFlat,
   findEditableTenancy,
   findFlat,
   findTenancyBasics,
   findTenancyDetail,
+  findTenancyForDelete,
   listTenancies,
   updateTenancyWithAudit,
   type TenancyFields,
 } from "./tenancies.repository";
 import {
+  assertCanDeleteTenancy,
   assertCanSubletUnder,
   assertNoActiveMainTenant,
   type ChangeValue,
@@ -95,6 +100,40 @@ export async function editTenancy(actorId: string, id: string, body: UpdateTenan
     return getTenancy(id);
   }
   return formatDetail(await updateTenancyWithAudit(actorId, id, after, changes));
+}
+
+// For a tenant added by mistake. Only the SUPER_ADMIN can call it (see the route).
+// Their unpaid rent charges and documents go with them, files in storage included.
+export async function removeTenancy(actorId: string, id: string) {
+  const tenancy = await findTenancyForDelete(id);
+  if (!tenancy) {
+    throw new NotFoundError("Tenant not found");
+  }
+  assertCanDeleteTenancy({
+    paymentCount: await countPaymentsOfTenancy(id),
+    hasAdvance: tenancy.advance !== null,
+    utilityBillCount: tenancy._count.utilityBills,
+    subletCount: tenancy._count.subTenancies,
+  });
+
+  try {
+    await deleteTenancyWithAudit(actorId, id, {
+      nameEn: tenancy.nameEn,
+      flatCode: tenancy.flat.code,
+      mainTenancyId: tenancy.mainTenancyId,
+      rentChargesDeleted: tenancy._count.rentCharges,
+      documentsDeleted: tenancy.documents.length,
+    });
+  } catch (error) {
+    // Someone recorded a payment or added a sublet tenant at the same moment
+    if (isForeignKeyViolation(error)) {
+      throw new ConflictError("Something was just added to this tenant, so it was not deleted. Check again.");
+    }
+    throw error;
+  }
+
+  // Only after the rows are gone, so the database never points to a missing file
+  await deleteFilesQuietly(tenancy.documents.map((document) => document.storageKey));
 }
 
 async function checkSubletTarget(mainTenancyId: string, flatId: string) {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestError, ConflictError } from "../../lib/app-error";
 import {
+  assertCanDeleteTenancy,
   assertCanSubletUnder,
   assertNoActiveMainTenant,
   describeChanges,
@@ -87,5 +88,43 @@ describe("describeChanges", () => {
 
   it("returns nothing when no value changed", () => {
     assert.deepEqual(describeChanges({ hasWifi: true }, { hasWifi: true }), {});
+  });
+});
+
+describe("assertCanDeleteTenancy", () => {
+  const nothingLinked = { paymentCount: 0, hasAdvance: false, utilityBillCount: 0, subletCount: 0 };
+
+  it("allows deleting a tenant with no money and no sublet tenants", () => {
+    assert.doesNotThrow(() => assertCanDeleteTenancy(nothingLinked));
+  });
+
+  it("refuses a tenant with a rent payment, voided or not", () => {
+    assert.throws(
+      () => assertCanDeleteTenancy({ ...nothingLinked, paymentCount: 1 }),
+      (error) => error instanceof ConflictError && error.message.includes("1 rent payment (voided ones count too)"),
+    );
+  });
+
+  it("refuses a tenant with an advance or utility bills, and names everything that is linked", () => {
+    assert.throws(
+      () => assertCanDeleteTenancy({ ...nothingLinked, paymentCount: 2, hasAdvance: true, utilityBillCount: 3 }),
+      (error) =>
+        error instanceof ConflictError &&
+        error.message.includes("2 rent payments (voided ones count too), an advance, 3 utility bills"),
+    );
+  });
+
+  it("asks to delete the sublet tenants first", () => {
+    assert.throws(
+      () => assertCanDeleteTenancy({ ...nothingLinked, subletCount: 1 }),
+      (error) => error instanceof ConflictError && error.message === "Delete this tenant's 1 sublet tenant first",
+    );
+  });
+
+  it("names the money first when both money and sublet tenants are linked", () => {
+    assert.throws(
+      () => assertCanDeleteTenancy({ ...nothingLinked, hasAdvance: true, subletCount: 2 }),
+      (error) => error instanceof ConflictError && error.message.includes("money is linked to them: an advance"),
+    );
   });
 });
