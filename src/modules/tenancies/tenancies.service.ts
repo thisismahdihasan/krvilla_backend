@@ -1,0 +1,145 @@
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
+import { dateFromDateOnly, dateOnlyFromDate } from "../../lib/date-only";
+import { isUniqueViolation } from "../../lib/prisma-errors";
+import {
+  createTenancyWithAudit,
+  findActiveMainTenancyInFlat,
+  findEditableTenancy,
+  findFlat,
+  findTenancyBasics,
+  findTenancyDetail,
+  listTenancies,
+  updateTenancyWithAudit,
+  type TenancyFields,
+} from "./tenancies.repository";
+import {
+  assertCanSubletUnder,
+  assertNoActiveMainTenant,
+  type ChangeValue,
+  describeChanges,
+  findBillProblems,
+  resolveBills,
+} from "./tenancies.rules";
+import type { CreateTenancyBody, ListTenanciesQuery, UpdateTenancyBody } from "./tenancies.validation";
+
+type TenancyDetailRow = NonNullable<Awaited<ReturnType<typeof findTenancyDetail>>>;
+type TenancySummaryRow = Awaited<ReturnType<typeof listTenancies>>[number];
+
+export async function getTenancies(query: ListTenanciesQuery) {
+  const rows = await listTenancies(query);
+  return rows.map(formatSummary);
+}
+
+export async function getTenancy(id: string) {
+  const tenancy = await findTenancyDetail(id);
+  if (!tenancy) {
+    throw new NotFoundError("Tenant not found");
+  }
+  return formatDetail(tenancy);
+}
+
+export async function addTenancy(actorId: string, body: CreateTenancyBody) {
+  if (!(await findFlat(body.flatId))) {
+    throw new NotFoundError("Flat not found");
+  }
+
+  if (body.mainTenancyId) {
+    await checkSubletTarget(body.mainTenancyId, body.flatId);
+  } else {
+    assertNoActiveMainTenant(await findActiveMainTenancyInFlat(body.flatId));
+  }
+
+  const bills = resolveBills(body);
+  try {
+    const tenancy = await createTenancyWithAudit(actorId, {
+      flatId: body.flatId,
+      mainTenancyId: body.mainTenancyId ?? null,
+      receiptNameOn: body.receiptNameOn,
+      nameEn: body.nameEn,
+      nameBn: body.nameBn ?? null,
+      phone: body.phone,
+      rentAmount: body.rentAmount,
+      meterType: body.meterType,
+      meterNumber: body.meterNumber ?? null,
+      ...bills,
+      moveInDate: dateFromDateOnly(body.moveInDate),
+      notes: body.notes ?? null,
+    });
+    return formatDetail(tenancy);
+  } catch (error) {
+    // Two admins adding a main tenant to the same flat at the same moment: the database lets only one in
+    if (isUniqueViolation(error)) {
+      throw new ConflictError("This flat already has an active main tenant");
+    }
+    throw error;
+  }
+}
+
+export async function editTenancy(actorId: string, id: string, body: UpdateTenancyBody) {
+  const current = await findEditableTenancy(id);
+  if (!current) {
+    throw new NotFoundError("Tenant not found");
+  }
+  if (body.receiptNameOn === "MAIN_TENANT" && current.mainTenancyId === null) {
+    throw new BadRequestError("Only a sublet tenant can have the main tenant's name on the receipt");
+  }
+
+  const after = applyChanges(current, body);
+  const billProblems = findBillProblems(after);
+  if (billProblems.length > 0) {
+    throw new BadRequestError(billProblems.map((problem) => problem.message).join(". "));
+  }
+
+  const changes = describeChanges(comparable(current), comparable(after));
+  if (Object.keys(changes).length === 0) {
+    return getTenancy(id);
+  }
+  return formatDetail(await updateTenancyWithAudit(actorId, id, after, changes));
+}
+
+async function checkSubletTarget(mainTenancyId: string, flatId: string) {
+  const main = await findTenancyBasics(mainTenancyId);
+  if (!main) {
+    throw new NotFoundError("Main tenant not found");
+  }
+  assertCanSubletUnder(main, flatId);
+}
+
+// Fields missing from the request keep their current value. null clears an optional field.
+function applyChanges(current: TenancyFields, body: UpdateTenancyBody): TenancyFields {
+  const bills = resolveBills({
+    hasWifi: body.hasWifi ?? current.hasWifi,
+    wifiFee: body.wifiFee === undefined ? current.wifiFee : body.wifiFee,
+    hasWaste: body.hasWaste ?? current.hasWaste,
+    wasteFee: body.wasteFee === undefined ? current.wasteFee : body.wasteFee,
+  });
+  return {
+    receiptNameOn: body.receiptNameOn ?? current.receiptNameOn,
+    nameEn: body.nameEn ?? current.nameEn,
+    nameBn: body.nameBn === undefined ? current.nameBn : body.nameBn,
+    phone: body.phone ?? current.phone,
+    rentAmount: body.rentAmount ?? current.rentAmount,
+    meterType: body.meterType ?? current.meterType,
+    meterNumber: body.meterNumber === undefined ? current.meterNumber : body.meterNumber,
+    ...bills,
+    moveInDate: body.moveInDate ? dateFromDateOnly(body.moveInDate) : current.moveInDate,
+    notes: body.notes === undefined ? current.notes : body.notes,
+  };
+}
+
+// Dates become "2026-12-01" so two dates on the same day count as equal
+function comparable(fields: TenancyFields): Record<string, ChangeValue> {
+  return { ...fields, moveInDate: dateOnlyFromDate(fields.moveInDate) };
+}
+
+function formatSummary(row: TenancySummaryRow) {
+  return { ...row, moveInDate: dateOnlyFromDate(row.moveInDate) };
+}
+
+function formatDetail(row: TenancyDetailRow) {
+  return {
+    ...row,
+    moveInDate: dateOnlyFromDate(row.moveInDate),
+    moveOutDate: row.moveOutDate ? dateOnlyFromDate(row.moveOutDate) : null,
+  };
+}

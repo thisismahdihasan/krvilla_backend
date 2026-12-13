@@ -83,7 +83,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] Add floors and flats
 
 **Phase 3 — Tenants**
-- [ ] Add and edit tenants, sublets, wifi, waste, meter info
+- [x] Add and edit tenants, sublets, wifi, waste, meter info
 - [ ] Document upload to private storage
 
 **Phase 4 — Rent and receipts** (the main pain point)
