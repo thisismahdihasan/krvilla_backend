@@ -86,9 +86,10 @@ export const refundAdvanceBodySchema = z
   })
   .meta({ id: "RefundAdvanceBody" });
 
-export const voidRefundBodySchema = z
+// For voiding a wrong refund or a wrong forfeit
+export const voidSettlementBodySchema = z
   .object({ reason: reasonSchema.meta({ example: "Typed 8000 instead of 9000" }) })
-  .meta({ id: "VoidRefundBody" });
+  .meta({ id: "VoidSettlementBody" });
 
 export const advanceSchema = z
   .object({
@@ -138,4 +139,4 @@ export type FixAdvanceBody = z.infer<typeof fixAdvanceBodySchema>;
 export type AdjustAdvanceBody = z.infer<typeof adjustAdvanceBodySchema>;
 export type ForfeitAdvanceBody = z.infer<typeof forfeitAdvanceBodySchema>;
 export type RefundAdvanceBody = z.infer<typeof refundAdvanceBodySchema>;
-export type VoidRefundBody = z.infer<typeof voidRefundBodySchema>;
+export type VoidSettlementBody = z.infer<typeof voidSettlementBodySchema>;

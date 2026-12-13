@@ -99,3 +99,12 @@ export function planRefund(advanceAmount: number, request: { refundAmount?: numb
 
   return { refundAmount, keptAmount };
 }
+
+// Only a refund or a forfeit is voided this way. An adjustment is undone by voiding its rent payment.
+export function assertCanVoidSettlement(status: AdvanceStatus, voiding: "REFUNDED" | "FORFEITED") {
+  if (status === voiding) return;
+  if (status === "ADJUSTED") {
+    throw new ConflictError("This advance was adjusted. Void its rent payment instead.");
+  }
+  throw new ConflictError(voiding === "REFUNDED" ? "This advance has no refund to void" : "This advance is not forfeited");
+}

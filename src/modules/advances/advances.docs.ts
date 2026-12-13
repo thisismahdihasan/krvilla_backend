@@ -10,7 +10,7 @@ import {
   recordAdvanceBodySchema,
   refundAdvanceBodySchema,
   tenancyAdvanceParamsSchema,
-  voidRefundBodySchema,
+  voidSettlementBodySchema,
 } from "./advances.validation";
 
 const json = (schema: z.ZodType) => ({ "application/json": { schema } });
@@ -118,7 +118,22 @@ export function registerAdvancesDocs(registry: OpenAPIRegistry) {
       "so the right refund can be saved again, and the wrong one no longer counts in the income report. " +
       "Nothing is deleted: the old refund and the reason are written to the audit log. " +
       "An adjustment is undone by voiding its rent payment instead.",
-    request: { ...common.request, body: { content: json(voidRefundBodySchema) } },
+    request: { ...common.request, body: { content: json(voidSettlementBodySchema) } },
+    responses: {
+      200: { description: "The advance, HELD again", content: json(advanceSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "post",
+    path: `${basePath}/forfeit/void`,
+    summary:
+      "SUPER_ADMIN only. Undo \"Forfeit\" pressed by mistake, with a reason. The advance goes back to HELD " +
+      "and its kept amount no longer shows in the income report. Nothing is deleted: " +
+      "the old forfeit and the reason are written to the audit log.",
+    request: { ...common.request, body: { content: json(voidSettlementBodySchema) } },
     responses: {
       200: { description: "The advance, HELD again", content: json(advanceSchema) },
       ...errorResponses(400, 401, 403, 404, 409),

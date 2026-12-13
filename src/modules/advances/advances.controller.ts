@@ -1,7 +1,8 @@
 import type { Request, Response } from "express";
 import { getCurrentUser } from "../../middleware/require-auth";
-import { refundAdvance, voidRefund } from "./advances.refund.service";
+import { refundAdvance } from "./advances.refund.service";
 import { adjustAdvance, fixAdvance, forfeitAdvance, getAdvance, recordAdvance } from "./advances.service";
+import { voidForfeit, voidRefund } from "./advances.void.service";
 import {
   adjustAdvanceBodySchema,
   fixAdvanceBodySchema,
@@ -9,7 +10,7 @@ import {
   recordAdvanceBodySchema,
   refundAdvanceBodySchema,
   tenancyAdvanceParamsSchema,
-  voidRefundBodySchema,
+  voidSettlementBodySchema,
 } from "./advances.validation";
 
 export async function getTenancyAdvance(req: Request, res: Response) {
@@ -46,5 +47,10 @@ export async function postRefundAdvance(req: Request, res: Response) {
 
 export async function postVoidRefund(req: Request, res: Response) {
   const { tenancyId } = tenancyAdvanceParamsSchema.parse(req.params);
-  res.json(await voidRefund(getCurrentUser(res).id, tenancyId, voidRefundBodySchema.parse(req.body)));
+  res.json(await voidRefund(getCurrentUser(res).id, tenancyId, voidSettlementBodySchema.parse(req.body)));
+}
+
+export async function postVoidForfeit(req: Request, res: Response) {
+  const { tenancyId } = tenancyAdvanceParamsSchema.parse(req.params);
+  res.json(await voidForfeit(getCurrentUser(res).id, tenancyId, voidSettlementBodySchema.parse(req.body)));
 }

@@ -6,6 +6,7 @@ import {
   forfeitAdvanceBodySchema,
   recordAdvanceBodySchema,
   refundAdvanceBodySchema,
+  voidSettlementBodySchema,
 } from "./advances.validation";
 
 describe("recordAdvanceBodySchema", () => {
@@ -54,5 +55,12 @@ describe("refundAdvanceBodySchema", () => {
 
   it("refuses giving back zero taka, which would be a forfeit", () => {
     assert.equal(refundAdvanceBodySchema.safeParse({ refundAmount: 0 }).success, false);
+  });
+});
+
+describe("voidSettlementBodySchema", () => {
+  it("needs a reason", () => {
+    assert.equal(voidSettlementBodySchema.safeParse({}).success, false);
+    assert.equal(voidSettlementBodySchema.safeParse({ reason: "Pressed forfeit on the wrong tenant" }).success, true);
   });
 });

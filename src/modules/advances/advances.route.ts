@@ -8,6 +8,7 @@ import {
   postAdvance,
   postForfeitAdvance,
   postRefundAdvance,
+  postVoidForfeit,
   postVoidRefund,
 } from "./advances.controller";
 
@@ -22,5 +23,6 @@ advancesRouter.patch("/", patchAdvance);
 advancesRouter.post("/adjust", postAdjustAdvance);
 advancesRouter.post("/forfeit", postForfeitAdvance);
 advancesRouter.post("/refund", postRefundAdvance);
-// Voiding a wrong refund is for the SUPER_ADMIN only
+// Voiding a wrong refund or forfeit is for the SUPER_ADMIN only
 advancesRouter.post("/refund/void", requireRole("SUPER_ADMIN"), postVoidRefund);
+advancesRouter.post("/forfeit/void", requireRole("SUPER_ADMIN"), postVoidForfeit);

@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestError, ConflictError } from "../../lib/app-error";
 import { dateFromDateOnly } from "../../lib/date-only";
-import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment, planRefund } from "./advances.rules";
+import {
+  assertAdvanceHeld,
+  assertCanRecordAdvance,
+  assertCanVoidSettlement,
+  planAdjustment,
+  planRefund,
+} from "./advances.rules";
 
 const refundDay = dateFromDateOnly("2027-03-31");
 
@@ -90,5 +96,18 @@ describe("planRefund", () => {
 
   it("refuses giving back more than the advance", () => {
     assert.throws(() => planRefund(9000, { refundAmount: 9001 }), BadRequestError);
+  });
+});
+
+describe("assertCanVoidSettlement", () => {
+  it("voids a refund or a forfeit only when the advance has that status", () => {
+    assert.doesNotThrow(() => assertCanVoidSettlement("REFUNDED", "REFUNDED"));
+    assert.doesNotThrow(() => assertCanVoidSettlement("FORFEITED", "FORFEITED"));
+    assert.throws(() => assertCanVoidSettlement("HELD", "REFUNDED"), ConflictError);
+    assert.throws(() => assertCanVoidSettlement("REFUNDED", "FORFEITED"), ConflictError);
+  });
+
+  it("sends an adjustment to its rent payment instead", () => {
+    assert.throws(() => assertCanVoidSettlement("ADJUSTED", "REFUNDED"), /Void its rent payment/);
   });
 });

@@ -55,7 +55,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Leaves without notice: the advance is kept (Forfeited), with a reason. The month's rent was already paid.
 - Pays the last month's rent as usual: the admin presses "Refund advance" and the whole advance is given back (Refunded), with the amount and day saved. Giving back less needs a note saying why the rest is kept. No rent payment or receipt is made, and the income report shows it as a refund.
 - Voiding the adjustment payment puts the advance back to Held and clears its refund, so it can be adjusted again.
-- A refund saved by mistake can be voided by the super admin with a reason. The advance goes back to Held, so the right refund can be saved again. Nothing is deleted: the old refund and the reason stay in the audit log.
+- A refund or a forfeit saved by mistake can be voided by the super admin with a reason. The advance goes back to Held, so the right refund (or adjustment) can be saved again, and its kept amount drops out of the report. Nothing is deleted: the old values and the reason stay in the audit log.
 - Whatever part of the advance we keep (all of it when forfeited, or the part not given back after a refund or an adjustment) is saved as the kept amount, so it can be seen later.
 
 **Reports**
