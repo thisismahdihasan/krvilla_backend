@@ -3,6 +3,7 @@ import { registerAdminsDocs } from "../admins/admins.docs";
 import { registerAuthDocs } from "../auth/auth.docs";
 import { registerBuildingDocs } from "../building/building.docs";
 import { registerHealthDocs } from "../health/health.docs";
+import { registerTenanciesDocs } from "../tenancies/tenancies.docs";
 import { registerCommonDocs } from "./docs.common";
 
 export function buildOpenApiDocument() {
@@ -14,6 +15,7 @@ export function buildOpenApiDocument() {
   registerAuthDocs(registry);
   registerAdminsDocs(registry);
   registerBuildingDocs(registry);
+  registerTenanciesDocs(registry);
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",

@@ -3,6 +3,7 @@ import { adminsRouter } from "../modules/admins/admins.route";
 import { authRouter } from "../modules/auth/auth.route";
 import { buildingRouter } from "../modules/building/building.route";
 import { healthRouter } from "../modules/health/health.route";
+import { tenanciesRouter } from "../modules/tenancies/tenancies.route";
 
 type ModuleRoute = {
   path: string;
@@ -15,6 +16,7 @@ const moduleRoutes: ModuleRoute[] = [
   { path: "/auth", router: authRouter },
   { path: "/admins", router: adminsRouter },
   { path: "/building", router: buildingRouter },
+  { path: "/tenancies", router: tenanciesRouter },
 ];
 
 export const apiRouter = Router();
