@@ -74,6 +74,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - A voided payment's receipt still opens, stamped "বাতিল" / "CANCELLED" with the date and reason.
 - Bangla receipts use Bangla digits and month names from standard formatting, not AI translation. Names are stored in two fields instead.
 - Receipts are shared by a link with a long random token. Buttons: WhatsApp, Imo (if Imo supports a prefilled message, otherwise copy link).
+- The shared link opens a receipt page on the website (`krvilla.com`), not a raw PDF. The page shows the receipt as a picture (PNG), because Android phones cannot show a PDF inside the page. At the top is a "বাংলা | English" switch; it starts in the tenant's receipt language. Below is a "Download PDF" button for the language shown. No login needed.
 
 ## Brand colors
 The website and the receipt use the same colors, so they look like one brand. The house is not painted yet, so the colors are not taken from it.
@@ -110,7 +111,8 @@ The website and the receipt use the same colors, so they look like one brand. Th
 **Phase 4 — Rent and receipts** (the main pain point)
 - [x] Rent charges, partial payments, change-amount with reason, void with reason
 - [x] Receipt PDF in Bangla and English, opened by a link with a long random token
-- [ ] Share buttons
+- [ ] Receipt as a PNG picture (same token, same `lang` choice as the PDF), for the receipt page
+- [ ] Receipt page on the website (picture, language switch, Download PDF) and share buttons
 
 **Phase 5 — Advance, move-out and bills**
 - [ ] Advance records and adjust-from-advance
