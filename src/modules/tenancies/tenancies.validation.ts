@@ -108,6 +108,12 @@ export const leaveTenancyBodySchema = z
   })
   .meta({ id: "LeaveTenancyBody" });
 
+export const undoLeaveTenancyBodySchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500).meta({ example: "Pressed Mark as left on the wrong tenant" }),
+  })
+  .meta({ id: "UndoLeaveTenancyBody" });
+
 const personSchema = z.object({ id: z.string(), nameEn: z.string(), status: statusSchema });
 const flatSchema = z.object({ id: z.string(), code: z.string().meta({ example: "1A" }) });
 const timestampSchema = z.date().meta({ type: "string", format: "date-time" });
@@ -150,3 +156,4 @@ export type CreateTenancyBody = z.infer<typeof createTenancyBodySchema>;
 export type UpdateTenancyBody = z.infer<typeof updateTenancyBodySchema>;
 export type ListTenanciesQuery = z.infer<typeof listTenanciesQuerySchema>;
 export type LeaveTenancyBody = z.infer<typeof leaveTenancyBodySchema>;
+export type UndoLeaveTenancyBody = z.infer<typeof undoLeaveTenancyBodySchema>;

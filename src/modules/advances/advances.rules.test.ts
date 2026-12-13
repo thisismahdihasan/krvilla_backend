@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BadRequestError, ConflictError } from "../../lib/app-error";
 import { dateFromDateOnly } from "../../lib/date-only";
-import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment } from "./advances.rules";
+import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment, planRefund } from "./advances.rules";
 
 const refundDay = dateFromDateOnly("2027-03-31");
 
@@ -54,9 +54,10 @@ describe("assertAdvanceHeld", () => {
     assert.doesNotThrow(() => assertAdvanceHeld("HELD"));
   });
 
-  it("refuses an advance that was already adjusted or forfeited", () => {
+  it("refuses an advance that was already adjusted, forfeited or refunded", () => {
     assert.throws(() => assertAdvanceHeld("ADJUSTED"), ConflictError);
     assert.throws(() => assertAdvanceHeld("FORFEITED"), ConflictError);
+    assert.throws(() => assertAdvanceHeld("REFUNDED"), ConflictError);
   });
 });
 
@@ -71,5 +72,23 @@ describe("assertCanRecordAdvance", () => {
 
   it("refuses a tenant who has left", () => {
     assert.throws(() => assertCanRecordAdvance({ status: "LEFT", mainTenancyId: null }), ConflictError);
+  });
+});
+
+describe("planRefund", () => {
+  it("gives the whole advance back when no amount is sent", () => {
+    assert.deepEqual(planRefund(9000, {}), { refundAmount: 9000, keptAmount: 0 });
+  });
+
+  it("keeps part of the advance only with a note", () => {
+    assert.throws(() => planRefund(9000, { refundAmount: 8500 }), BadRequestError);
+    assert.deepEqual(planRefund(9000, { refundAmount: 8500, note: "Broken window" }), {
+      refundAmount: 8500,
+      keptAmount: 500,
+    });
+  });
+
+  it("refuses giving back more than the advance", () => {
+    assert.throws(() => planRefund(9000, { refundAmount: 9001 }), BadRequestError);
   });
 });

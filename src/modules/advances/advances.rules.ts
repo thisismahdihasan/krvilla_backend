@@ -26,6 +26,9 @@ export function assertAdvanceHeld(status: AdvanceStatus) {
   if (status === "FORFEITED") {
     throw new ConflictError("This advance is already forfeited");
   }
+  if (status === "REFUNDED") {
+    throw new ConflictError("This advance is already given back");
+  }
 }
 
 export type AdjustmentPlan = {
@@ -71,4 +74,28 @@ export function planAdjustment(advanceAmount: number, monthRemaining: number, re
     refund: refundAmount > 0 ? { amount: refundAmount, on: request.refundedOn } : null,
     keptAmount,
   };
+}
+
+export type RefundPlan = {
+  refundAmount: number;
+  // What we keep from the advance (needs a note)
+  keptAmount: number;
+};
+
+// The "Refund advance" button: the tenant paid the last month's rent as usual, so the advance goes back.
+// The whole advance goes back unless the admin gives back less, and keeping part of it needs a note.
+// Advance 9000, refund left empty: 9000 back. Refund 8000: 1000 kept, with a note saying why.
+export function planRefund(advanceAmount: number, request: { refundAmount?: number; note?: string }): RefundPlan {
+  const refundAmount = request.refundAmount ?? advanceAmount;
+
+  if (refundAmount > advanceAmount) {
+    throw new BadRequestError(`The advance is ${advanceAmount} taka, so ${refundAmount} taka cannot be given back`);
+  }
+
+  const keptAmount = advanceAmount - refundAmount;
+  if (keptAmount > 0 && !request.note) {
+    throw new BadRequestError(`${keptAmount} taka of the advance is kept, not given back. Write a note saying why.`);
+  }
+
+  return { refundAmount, keptAmount };
 }

@@ -7,6 +7,7 @@ import {
   postAdjustAdvance,
   postAdvance,
   postForfeitAdvance,
+  postRefundAdvance,
 } from "./advances.controller";
 
 // Mounted at /tenancies/:tenancyId/advance. mergeParams lets these routes read :tenancyId.
@@ -19,3 +20,4 @@ advancesRouter.post("/", postAdvance);
 advancesRouter.patch("/", patchAdvance);
 advancesRouter.post("/adjust", postAdjustAdvance);
 advancesRouter.post("/forfeit", postForfeitAdvance);
+advancesRouter.post("/refund", postRefundAdvance);

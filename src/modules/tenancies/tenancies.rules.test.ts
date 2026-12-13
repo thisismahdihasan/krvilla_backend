@@ -152,7 +152,13 @@ describe("findMoveOutProblems", () => {
 });
 
 describe("pickLeaveDay", () => {
-  const tenant = { status: "ACTIVE" as const, activeSubletCount: 0, moveInDate: "2026-01-01", savedMoveOutDate: null };
+  const tenant = {
+    status: "ACTIVE" as const,
+    activeSubletCount: 0,
+    moveInDate: "2026-01-01",
+    savedMoveOutDate: null,
+    advanceStatus: null,
+  };
   const today = "2027-03-31";
 
   it("uses the day sent, else the day already saved", () => {
@@ -162,6 +168,13 @@ describe("pickLeaveDay", () => {
 
   it("needs a move-out day", () => {
     assert.throws(() => pickLeaveDay(tenant, undefined, today), BadRequestError);
+  });
+
+  it("waits until an advance we still hold is settled", () => {
+    assert.throws(() => pickLeaveDay({ ...tenant, advanceStatus: "HELD" }, "2027-03-30", today), ConflictError);
+    for (const advanceStatus of ["ADJUSTED", "FORFEITED", "REFUNDED"] as const) {
+      assert.equal(pickLeaveDay({ ...tenant, advanceStatus }, "2027-03-30", today), "2027-03-30");
+    }
   });
 
   it("refuses a day in the future or before the move-in day", () => {

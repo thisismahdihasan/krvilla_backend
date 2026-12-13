@@ -14,10 +14,17 @@ import {
   findTenancyForAdvance,
   fixAdvanceWithAudit,
   forfeitAdvanceWithAudit,
+  refundAdvanceWithAudit,
   sumAdvanceUsedForRent,
 } from "./advances.repository";
-import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment } from "./advances.rules";
-import type { AdjustAdvanceBody, FixAdvanceBody, ForfeitAdvanceBody, RecordAdvanceBody } from "./advances.validation";
+import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment, planRefund } from "./advances.rules";
+import type {
+  AdjustAdvanceBody,
+  FixAdvanceBody,
+  ForfeitAdvanceBody,
+  RecordAdvanceBody,
+  RefundAdvanceBody,
+} from "./advances.validation";
 
 type AdvanceRow = NonNullable<Awaited<ReturnType<typeof findAdvance>>>;
 
@@ -137,6 +144,28 @@ export async function forfeitAdvance(actorId: string, tenancyId: string, body: F
   });
   if (!forfeited) {
     throw new ConflictError("This advance was just adjusted or forfeited by someone else");
+  }
+  return getAdvance(tenancyId);
+}
+
+// The tenant paid the last month's rent as usual, so the advance is given back: all of it, or less with a note.
+// It is not rent, so no rent payment or receipt is made. The income report shows it as a refund.
+export async function refundAdvance(actorId: string, tenancyId: string, body: RefundAdvanceBody) {
+  const refundedOn = body.refundedOn ?? todayInDhaka();
+  assertNotAfterToday("The refund day", refundedOn, todayInDhaka());
+
+  const advance = await findAdvanceOrThrow(tenancyId);
+  assertAdvanceHeld(advance.status);
+  const plan = planRefund(advance.amount, { refundAmount: body.refundAmount, note: body.note });
+
+  const refunded = await refundAdvanceWithAudit(actorId, advance.id, {
+    amount: plan.refundAmount,
+    refundedOn: dateFromDateOnly(refundedOn),
+    note: body.note ?? null,
+    keptAmount: plan.keptAmount,
+  });
+  if (!refunded) {
+    throw new ConflictError("This advance was just adjusted, forfeited or given back by someone else");
   }
   return getAdvance(tenancyId);
 }

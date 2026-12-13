@@ -19,7 +19,9 @@ const incomeAmountsSchema = z.object({
       "Rent paid from an advance that came in earlier. Not new money, so it is not in totalReceived " +
       "(it was already counted as advanceReceived in the month it came).",
   }),
-  advanceRefunded: takaSchema.meta({ description: "Advance money given back to tenants: money out" }),
+  advanceRefunded: takaSchema.meta({
+    description: "Advance money given back to tenants (leftover after an adjustment, or a full refund): money out",
+  }),
   netReceived: takaSchema.meta({ description: "totalReceived minus advanceRefunded" }),
 });
 

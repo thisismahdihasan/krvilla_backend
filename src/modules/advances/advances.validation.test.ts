@@ -5,6 +5,7 @@ import {
   fixAdvanceBodySchema,
   forfeitAdvanceBodySchema,
   recordAdvanceBodySchema,
+  refundAdvanceBodySchema,
 } from "./advances.validation";
 
 describe("recordAdvanceBodySchema", () => {
@@ -43,5 +44,15 @@ describe("forfeitAdvanceBodySchema", () => {
   it("needs a real reason", () => {
     assert.equal(forfeitAdvanceBodySchema.safeParse({ reason: " " }).success, false);
     assert.equal(forfeitAdvanceBodySchema.safeParse({ reason: "Left without notice" }).success, true);
+  });
+});
+
+describe("refundAdvanceBodySchema", () => {
+  it("accepts an empty body, which gives the whole advance back today", () => {
+    assert.equal(refundAdvanceBodySchema.safeParse({}).success, true);
+  });
+
+  it("refuses giving back zero taka, which would be a forfeit", () => {
+    assert.equal(refundAdvanceBodySchema.safeParse({ refundAmount: 0 }).success, false);
   });
 });

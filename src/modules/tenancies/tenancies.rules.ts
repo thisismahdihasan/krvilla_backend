@@ -1,3 +1,4 @@
+import type { AdvanceStatus } from "../../generated/prisma/enums";
 import { BadRequestError, ConflictError } from "../../lib/app-error";
 
 // Small business rules for tenancies, kept free of the database so they are easy to test.
@@ -89,11 +90,14 @@ type LeavingTenancy = {
   activeSubletCount: number;
   moveInDate: string;
   savedMoveOutDate: string | null;
+  // null when no advance is recorded
+  advanceStatus: AdvanceStatus | null;
 };
 
 // Checks "Mark as left" and returns the move-out day to save: the one sent, else the one already saved.
 // The day cannot be in the future, because the tenant has not left yet.
 // Sublet tenants live under the main tenant, so they leave first.
+// An advance we still hold is settled first (adjusted, refunded or forfeited), so no money is forgotten.
 export function pickLeaveDay(tenancy: LeavingTenancy, sentMoveOutDate: string | undefined, today: string): string {
   if (tenancy.status === "LEFT") {
     throw new ConflictError("This tenant has already left");
@@ -102,6 +106,9 @@ export function pickLeaveDay(tenancy: LeavingTenancy, sentMoveOutDate: string | 
     throw new ConflictError(
       `This tenant still has ${countOf(tenancy.activeSubletCount, "sublet tenant")} living here. Mark them as left first.`,
     );
+  }
+  if (tenancy.advanceStatus === "HELD") {
+    throw new ConflictError("We still hold this tenant's advance. Adjust, refund or forfeit it first.");
   }
 
   const moveOutDate = sentMoveOutDate ?? tenancy.savedMoveOutDate;

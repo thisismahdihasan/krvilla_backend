@@ -11,11 +11,12 @@ const takaSchema = z.number().int().min(1).max(1_000_000);
 const noteSchema = z.string().trim().min(1).max(500);
 const reasonSchema = z.string().trim().min(3).max(500);
 
-export const advanceStatusSchema = z.enum(["HELD", "ADJUSTED", "FORFEITED"]).meta({
+export const advanceStatusSchema = z.enum(["HELD", "ADJUSTED", "FORFEITED", "REFUNDED"]).meta({
   id: "AdvanceStatus",
   description:
     "HELD: we still hold it. ADJUSTED: it paid a month's rent (any leftover may have been given back). " +
-    "FORFEITED: kept, because the tenant left without notice.",
+    "FORFEITED: kept, because the tenant left without notice. " +
+    "REFUNDED: given back (part may be kept, with a note), because the tenant paid the last month's rent as usual.",
 });
 
 export const tenancyAdvanceParamsSchema = z.object({ tenancyId: z.string().min(1) });
@@ -70,6 +71,21 @@ export const forfeitAdvanceBodySchema = z
   })
   .meta({ id: "ForfeitAdvanceBody" });
 
+export const refundAdvanceBodySchema = z
+  .object({
+    refundAmount: takaSchema.optional().meta({
+      description:
+        "Taka given back. Leave empty to give the whole advance back. " +
+        "Giving back less needs a note saying why the rest is kept.",
+      example: 9000,
+    }),
+    refundedOn: daySchema
+      .optional()
+      .meta({ description: "The day the money was given back. Leave empty for today (Dhaka time). Cannot be in the future." }),
+    note: reasonSchema.optional().meta({ example: "Kept 500 for a broken window" }),
+  })
+  .meta({ id: "RefundAdvanceBody" });
+
 export const advanceSchema = z
   .object({
     id: z.string(),
@@ -77,7 +93,9 @@ export const advanceSchema = z
     amount: z.number().int(),
     status: advanceStatusSchema,
     receivedOn: daySchema,
-    settledOn: daySchema.nullable().meta({ description: "The day it was adjusted or forfeited. Empty while HELD." }),
+    settledOn: daySchema
+      .nullable()
+      .meta({ description: "The day it was adjusted, forfeited or refunded. Empty while HELD." }),
     note: z.string().nullable(),
     usedForRent: z.number().int().meta({
       description: "Calculated: taka of this advance that paid rent (its adjustment payment, unless voided)",
@@ -85,11 +103,14 @@ export const advanceSchema = z
     refund: z
       .object({ amount: z.number().int(), on: daySchema })
       .nullable()
-      .meta({ description: "Money given back when the advance was bigger than the rent it paid" }),
+      .meta({
+        description:
+          "Money given back: the leftover after the rent (ADJUSTED), or the advance itself (REFUNDED). Otherwise null.",
+      }),
     settledNote: z
       .string()
       .nullable()
-      .meta({ description: "Why it was forfeited, or why part of the leftover was kept" }),
+      .meta({ description: "Why it was forfeited, or why part of the money was kept" }),
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
   })
@@ -107,3 +128,4 @@ export type RecordAdvanceBody = z.infer<typeof recordAdvanceBodySchema>;
 export type FixAdvanceBody = z.infer<typeof fixAdvanceBodySchema>;
 export type AdjustAdvanceBody = z.infer<typeof adjustAdvanceBodySchema>;
 export type ForfeitAdvanceBody = z.infer<typeof forfeitAdvanceBodySchema>;
+export type RefundAdvanceBody = z.infer<typeof refundAdvanceBodySchema>;

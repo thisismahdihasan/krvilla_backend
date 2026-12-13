@@ -1,21 +1,23 @@
 // The advance a main tenant pays when moving in. One per tenancy.
 // HELD: we still hold it. ADJUSTED: it paid (part of) a month's rent, and any leftover may have been returned.
 // FORFEITED: kept, because the tenant left without notice.
+// REFUNDED: given back, because the tenant paid the last month's rent as usual.
 model Advance {
   id         String        @id @default(cuid())
   tenancyId  String        @unique
   amount     Int
   status     AdvanceStatus @default(HELD)
   receivedOn DateTime      @db.Date
-  // The day it was adjusted or forfeited. Empty while HELD.
+  // The day it was adjusted, forfeited or refunded. Empty while HELD.
   settledOn  DateTime?     @db.Date
   note       String?
 
-  // Money given back when the advance was bigger than the rent it paid (advance 9000, last rent 8500: 500 back).
-  // Both are set together, and only for an ADJUSTED advance.
+  // Money given back. ADJUSTED: the part left after the rent (advance 9000, last rent 8500: 500 back).
+  // REFUNDED: the whole advance, or less when part is kept with a note.
+  // Both are set together, only for an ADJUSTED or REFUNDED advance. A REFUNDED advance always has them.
   refundAmount Int?
   refundedOn   DateTime? @db.Date
-  // Why it was forfeited, or why part of the leftover was kept
+  // Why it was forfeited, or why part of the money was kept
   settledNote  String?
 
   createdAt DateTime @default(now())

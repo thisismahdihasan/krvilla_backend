@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
 import { getCurrentUser } from "../../middleware/require-auth";
-import { markTenancyLeft } from "./tenancies.leave.service";
+import { markTenancyLeft, undoMarkAsLeft } from "./tenancies.leave.service";
 import { addTenancy, editTenancy, getTenancies, getTenancy, removeTenancy } from "./tenancies.service";
 import {
   createTenancyBodySchema,
   leaveTenancyBodySchema,
+  undoLeaveTenancyBodySchema,
   listTenanciesQuerySchema,
   tenancyIdParamsSchema,
   updateTenancyBodySchema,
@@ -39,4 +40,9 @@ export async function deleteTenancy(req: Request, res: Response) {
 export async function postLeaveTenancy(req: Request, res: Response) {
   const { id } = tenancyIdParamsSchema.parse(req.params);
   res.json(await markTenancyLeft(getCurrentUser(res).id, id, leaveTenancyBodySchema.parse(req.body ?? {})));
+}
+
+export async function postUndoLeaveTenancy(req: Request, res: Response) {
+  const { id } = tenancyIdParamsSchema.parse(req.params);
+  res.json(await undoMarkAsLeft(getCurrentUser(res).id, id, undoLeaveTenancyBodySchema.parse(req.body)));
 }

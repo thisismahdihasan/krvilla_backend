@@ -8,6 +8,7 @@ import {
   fixAdvanceBodySchema,
   forfeitAdvanceBodySchema,
   recordAdvanceBodySchema,
+  refundAdvanceBodySchema,
   tenancyAdvanceParamsSchema,
 } from "./advances.validation";
 
@@ -85,6 +86,22 @@ export function registerAdvancesDocs(registry: OpenAPIRegistry) {
     request: { ...common.request, body: { content: json(forfeitAdvanceBodySchema) } },
     responses: {
       200: { description: "The forfeited advance", content: json(advanceSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "post",
+    path: `${basePath}/refund`,
+    summary:
+      "The \"Refund advance\" button: the tenant paid the last month's rent as usual, so the advance is given back. " +
+      "The whole advance unless a smaller refundAmount is sent, and keeping part of it needs a note. " +
+      "It becomes REFUNDED with the refund amount and day. No rent payment or receipt is made. " +
+      "The income report shows it as a refund, not as rent. Only a HELD advance. Written to the audit log.",
+    request: { ...common.request, body: { content: json(refundAdvanceBodySchema) } },
+    responses: {
+      200: { description: "The refunded advance", content: json(advanceSchema) },
       ...errorResponses(400, 401, 403, 404, 409),
     },
   });
