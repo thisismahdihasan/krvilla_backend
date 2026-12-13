@@ -10,3 +10,15 @@ export const fileStorage = createFileStorage(
   }),
   env.R2_BUCKET,
 );
+
+// A file left behind in storage only wastes a little space, so a failed delete must not fail the request.
+// Used after the database rows are gone, so the database never points to a missing file.
+export async function deleteFilesQuietly(keys: string[]) {
+  for (const key of keys) {
+    try {
+      await fileStorage.deleteFile(key);
+    } catch (error) {
+      console.error(`Could not delete ${key} from file storage`, error);
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DeleteObjectCommand, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 import { createFileStorage, createR2Client } from "./file-storage";
 
 // Fake account details. Making a link only signs it on this computer, so nothing reaches Cloudflare.
@@ -44,6 +44,46 @@ describe("file storage", () => {
     const command = sent[0];
     assert.ok(command instanceof DeleteObjectCommand);
     assert.equal(command.input.Key, "tenancies/t1/photo-abc.jpg");
+  });
+
+  it("lists every file in a folder, page by page", async () => {
+    const fakeClient = makeClient();
+    const asked: ListObjectsV2Command[] = [];
+    // Two pages, like storage sends when a folder has more files than fit in one answer
+    const pages = [
+      {
+        Contents: [{ Key: "tenancies/t1/photo-a.jpg" }, { Key: "tenancies/t1/nid-front-b.jpg" }],
+        IsTruncated: true,
+        NextContinuationToken: "page-2",
+      },
+      { Contents: [{ Key: "tenancies/t2/agreement-c.pdf" }], IsTruncated: false },
+    ];
+    const fakeSend = async (command: ListObjectsV2Command) => {
+      asked.push(command);
+      return pages[asked.length - 1];
+    };
+    fakeClient.send = fakeSend as unknown as S3Client["send"];
+
+    const keys = await createFileStorage(fakeClient, "krvilla").listFileKeys("tenancies/");
+
+    assert.deepEqual(keys, [
+      "tenancies/t1/photo-a.jpg",
+      "tenancies/t1/nid-front-b.jpg",
+      "tenancies/t2/agreement-c.pdf",
+    ]);
+    assert.equal(asked.length, 2);
+    assert.ok(asked[0] instanceof ListObjectsV2Command);
+    assert.equal(asked[0]?.input.Prefix, "tenancies/");
+    assert.equal(asked[0]?.input.ContinuationToken, undefined);
+    assert.equal(asked[1]?.input.ContinuationToken, "page-2");
+  });
+
+  it("lists nothing for an empty folder", async () => {
+    const fakeClient = makeClient();
+    const fakeSend = async () => ({ IsTruncated: false });
+    fakeClient.send = fakeSend as unknown as S3Client["send"];
+
+    assert.deepEqual(await createFileStorage(fakeClient, "krvilla").listFileKeys("tenancies/"), []);
   });
 
   it("makes a view link that works for 5 minutes", async () => {

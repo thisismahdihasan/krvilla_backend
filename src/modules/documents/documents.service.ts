@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ConflictError, NotFoundError } from "../../lib/app-error";
 import { LINK_LIFETIME_SECONDS } from "../../lib/file-storage";
 import { isUniqueViolation } from "../../lib/prisma-errors";
-import { fileStorage } from "../../lib/r2";
+import { deleteFilesQuietly, fileStorage } from "../../lib/r2";
 import { prepareFile } from "./documents.file";
 import {
   deleteDocumentWithAudit,
@@ -48,7 +48,7 @@ export async function uploadDocument(
   });
 
   if (saved.oldStorageKey) {
-    await removeFileQuietly(saved.oldStorageKey);
+    await deleteFilesQuietly([saved.oldStorageKey]);
   }
   return { document: saved.document, replaced: saved.oldStorageKey !== null };
 }
@@ -56,7 +56,7 @@ export async function uploadDocument(
 export async function deleteDocument(actorId: string, tenancyId: string, type: UploadableDocumentType) {
   const document = await findDocumentOrThrow(tenancyId, type);
   await deleteDocumentWithAudit(actorId, document.id, { tenancyId, type });
-  await removeFileQuietly(document.storageKey);
+  await deleteFilesQuietly([document.storageKey]);
 }
 
 // A 5-minute link that opens the file (VIEW) or saves it with a clear name (DOWNLOAD).
@@ -103,20 +103,11 @@ async function saveRecordOrRemoveFile(actorId: string, file: NewFile) {
   try {
     return await saveDocumentWithAudit(actorId, file);
   } catch (error) {
-    await removeFileQuietly(file.storageKey);
+    await deleteFilesQuietly([file.storageKey]);
     // Two admins uploading the same first document at the same moment: the database lets only one in
     if (isUniqueViolation(error)) {
       throw new ConflictError("This document was just uploaded by someone else. Try again.");
     }
     throw error;
-  }
-}
-
-// A file left behind in storage only wastes a little space, so a failed delete must not fail the request
-async function removeFileQuietly(storageKey: string) {
-  try {
-    await fileStorage.deleteFile(storageKey);
-  } catch (error) {
-    console.error(`Could not delete ${storageKey} from file storage`, error);
   }
 }

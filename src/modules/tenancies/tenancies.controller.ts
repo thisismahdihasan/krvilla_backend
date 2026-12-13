@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { getCurrentUser } from "../../middleware/require-auth";
-import { addTenancy, editTenancy, getTenancies, getTenancy } from "./tenancies.service";
+import { addTenancy, editTenancy, getTenancies, getTenancy, removeTenancy } from "./tenancies.service";
 import {
   createTenancyBodySchema,
   listTenanciesQuerySchema,
@@ -26,4 +26,10 @@ export async function patchTenancy(req: Request, res: Response) {
   const { id } = tenancyIdParamsSchema.parse(req.params);
   const tenancy = await editTenancy(getCurrentUser(res).id, id, updateTenancyBodySchema.parse(req.body));
   res.json(tenancy);
+}
+
+export async function deleteTenancy(req: Request, res: Response) {
+  const { id } = tenancyIdParamsSchema.parse(req.params);
+  await removeTenancy(getCurrentUser(res).id, id);
+  res.status(204).end();
 }

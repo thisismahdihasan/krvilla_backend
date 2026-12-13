@@ -64,4 +64,17 @@ export function registerTenanciesDocs(registry: OpenAPIRegistry) {
       ...errorResponses(400, 401, 403, 404),
     },
   });
+
+  registry.registerPath({
+    ...common,
+    method: "delete",
+    path: "/api/v1/tenancies/{id}",
+    summary:
+      "SUPER_ADMIN only. Delete a tenant added by mistake, with their unpaid rent charges and their documents " +
+      "(files in storage too). Refused (409) when money is linked to them: a rent payment (voided ones count too), " +
+      "an advance or a utility bill. A main tenant's sublet tenants must be deleted first. " +
+      "Written to the audit log.",
+    request: { params: tenancyIdParamsSchema },
+    responses: { 204: { description: "Deleted" }, ...errorResponses(401, 403, 404, 409) },
+  });
 }

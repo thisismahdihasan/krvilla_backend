@@ -19,11 +19,12 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
 - Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
 - File storage: Cloudflare R2, a private bucket named `krvilla` (same Cloudflare account as StoreOps, separate bucket and a token that reaches only this bucket). The free 10 GB is plenty because photos are shrunk before they are stored.
+- Test data reset: a manual "Reset database" GitHub workflow (type `RESET` to run it) deletes all data and the tenant files in R2, but keeps the SUPER_ADMIN and the tables. Never run it once real tenants are entered. There is no "delete everything" button in the app or the API.
 
 ## Business rules
 **Building**
 - Admin adds floors (max 5, a setting). Floors are numbered 1 to 5 (ekotola, dotola, ...). There is no ground floor. Each floor has 2 flats: side A and B.
-- Flat codes: `1A`, `1B`, `2A`, `2B`. A floor that ever had a tenant cannot be deleted.
+- Flat codes: `1A`, `1B`, `2A`, `2B`. A floor that has any tenant record (one who left counts too) cannot be deleted. Flats are only deleted together with their floor.
 
 **Tenancy**
 - Name in English, optional name in Bangla. Phone, NID and other documents, rent, advance.
@@ -31,6 +32,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Wifi: yes/no and fee. Waste bill: yes/no and fee.
 - Electricity: PREPAID or POSTPAID. Prepaid is the tenant's own business and is not tracked (the meter number can be stored). Postpaid bills are tracked per month and paid to us.
 - Move-out date can be set at any time. A to-let flag records that the sign is up.
+- A tenant added by mistake can be deleted by the SUPER_ADMIN only, and only while no money is linked: no rent payment (a voided one counts too), no advance, no utility bill. Their unpaid rent charges and documents (files in R2 too) are deleted with them. A main tenant's sublet tenants must be deleted first. The delete is written to the AuditLog.
 
 **Rent**
 - One rent charge per tenant per month, due by the 10th. After the 10th it shows as overdue.
@@ -80,6 +82,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] Swagger API docs on the backend (development only)
 - [x] Neon database, Prisma schema, first migration
 - [x] Health check endpoint that reads from the database, safe server shutdown
+- [x] "Reset database" workflow to wipe test data (keeps the SUPER_ADMIN)
 
 **Phase 2 — Admin login and building**
 - [x] Create the first SUPER_ADMIN (manual workflow, only one can exist)
@@ -90,6 +93,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Phase 3 — Tenants**
 - [x] Add and edit tenants, sublets, wifi, waste, meter info
 - [x] Document upload to private storage
+- [x] SUPER_ADMIN deletes a tenant added by mistake (only when no money is linked)
 
 **Phase 4 — Rent and receipts** (the main pain point)
 - [x] Rent charges, partial payments, change-amount with reason, void with reason
@@ -124,6 +128,7 @@ Phases 1–7 solve the real problem. Phase 8 is a bonus.
 - Check whether Imo supports a prefilled message link.
 - Is the 5-floor limit enough? (It is a setting, so it can change.)
 - Admins cannot change their own password yet (add a change-password endpoint).
+- The "Reset database" workflow needs the four R2 values as GitHub Secrets too (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`), next to `DATABASE_URL`.
 - When the backend is deployed: set `JWT_SECRET` (long and random), `TRUST_PROXY_HOPS` (usually 1) and the four R2 values (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`) in the hosting settings.
 
 ## Later ideas (not planned)

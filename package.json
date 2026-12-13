@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "create-super-admin": "tsx src/scripts/create-super-admin.ts",
+    "reset-database": "tsx src/scripts/reset-database.ts",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate"
   },

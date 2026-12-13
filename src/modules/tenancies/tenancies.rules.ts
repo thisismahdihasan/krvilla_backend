@@ -86,3 +86,46 @@ export function assertNoActiveMainTenant(existing: { nameEn: string } | null) {
     throw new ConflictError(`This flat already has an active main tenant: ${existing.nameEn}`);
   }
 }
+
+// What is linked to a tenant. Decides whether a tenant added by mistake can be deleted.
+export type TenancyLinks = {
+  // Voided payments count too: they stay in the history forever
+  paymentCount: number;
+  hasAdvance: boolean;
+  utilityBillCount: number;
+  subletCount: number;
+};
+
+// Money records are never deleted (CLAUDE.md), so a tenant with any money linked stays.
+// A main tenant's sublet tenants must be deleted first, one by one.
+export function assertCanDeleteTenancy(links: TenancyLinks) {
+  const money = describeLinkedMoney(links);
+  if (money.length > 0) {
+    throw new ConflictError(
+      `This tenant cannot be deleted because money is linked to them: ${money.join(", ")}. ` +
+        "Money records are never deleted.",
+    );
+  }
+  if (links.subletCount > 0) {
+    throw new ConflictError(`Delete this tenant's ${countOf(links.subletCount, "sublet tenant")} first`);
+  }
+}
+
+function describeLinkedMoney(links: TenancyLinks): string[] {
+  const money: string[] = [];
+  if (links.paymentCount > 0) {
+    money.push(`${countOf(links.paymentCount, "rent payment")} (voided ones count too)`);
+  }
+  if (links.hasAdvance) {
+    money.push("an advance");
+  }
+  if (links.utilityBillCount > 0) {
+    money.push(countOf(links.utilityBillCount, "utility bill"));
+  }
+  return money;
+}
+
+// countOf(1, "bill") is "1 bill", countOf(3, "bill") is "3 bills"
+function countOf(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}

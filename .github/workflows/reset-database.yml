@@ -1,0 +1,62 @@
+name: Reset database
+
+# Run this by hand (Actions tab, "Reset database", Run workflow) to start again with no test data.
+# It deletes every floor, flat, tenant (sublets too), rent charge, payment, document, audit log row
+# and every admin except the SUPER_ADMIN, and it deletes the tenant files from Cloudflare R2.
+# It keeps the SUPER_ADMIN, so you can log straight back in, and it keeps the tables.
+# Never run it once real tenants are in the system: every record would be lost.
+#
+# Needs these GitHub Secrets: DATABASE_URL, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RESET (in capital letters) to delete all data. Anything else changes nothing."
+        required: true
+
+# Never two resets at the same time, and never at the same time as "Apply migrations"
+concurrency:
+  group: apply-migrations
+
+jobs:
+  reset:
+    # Never run from a feature branch
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRMATION" != "RESET" ]; then
+            echo "Nothing was changed. Type RESET in the box to run the reset."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # pnpm version is read from "packageManager" in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm prisma:generate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Reset database
+        run: pnpm reset-database
+        env:
+          RESET_CONFIRMATION: ${{ inputs.confirm }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}

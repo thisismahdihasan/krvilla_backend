@@ -148,3 +148,45 @@ export function updateTenancyWithAudit(
     return tenancy;
   });
 }
+
+// Everything that decides whether a tenant can be deleted, and their files to remove from storage
+export function findTenancyForDelete(id: string) {
+  return prisma.tenancy.findUnique({
+    where: { id },
+    select: {
+      nameEn: true,
+      mainTenancyId: true,
+      flat: { select: { code: true } },
+      advance: { select: { id: true } },
+      documents: { select: { storageKey: true } },
+      _count: { select: { subTenancies: true, rentCharges: true, utilityBills: true } },
+    },
+  });
+}
+
+// Voided payments are counted too, because they stay in the history
+export function countPaymentsOfTenancy(tenancyId: string) {
+  return prisma.rentPayment.count({ where: { rentCharge: { tenancyId } } });
+}
+
+export type DeletedTenancyDetails = {
+  nameEn: string;
+  flatCode: string;
+  mainTenancyId: string | null;
+  rentChargesDeleted: number;
+  documentsDeleted: number;
+};
+
+// The tenant's unpaid rent charges go first, then the tenant, together with the audit row.
+// Their document and reminder rows are removed by the database itself (onDelete: Cascade).
+// If a payment, advance, bill or sublet was added a moment ago, the database refuses and nothing changes.
+export function deleteTenancyWithAudit(actorId: string, id: string, details: DeletedTenancyDetails) {
+  return prisma.$transaction(async (tx) => {
+    await tx.rentCharge.deleteMany({ where: { tenancyId: id } });
+    await tx.tenancy.delete({ where: { id }, select: { id: true } });
+    await tx.auditLog.create({
+      data: { actorId, entity: "TENANCY", entityId: id, action: "DELETED", details },
+      select: { id: true },
+    });
+  });
+}
