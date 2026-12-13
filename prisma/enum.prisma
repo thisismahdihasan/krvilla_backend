@@ -76,6 +76,7 @@ enum AuditEntity {
   RENT_CHARGE
   RENT_PAYMENT
   UTILITY_BILL
+  DOCUMENT
 }
 
 enum AuditAction {
@@ -86,4 +87,9 @@ enum AuditAction {
   ADVANCE_FORFEITED
   USER_APPROVED
   USER_REJECTED
+  // Tenant documents: a new file swapped in, a file removed, a file opened or saved by an admin
+  REPLACED
+  DELETED
+  VIEWED
+  DOWNLOADED
 }

@@ -1,4 +1,6 @@
-// Files live in private storage. Only the storage key is kept here.
+// Files live in private storage (Cloudflare R2). Only the storage key is kept here.
+// A tenancy has at most one file of each type, except OTHER. The database enforces this
+// with a partial unique index (migration 20261213060000_document_rules).
 model Document {
   id               String       @id @default(cuid())
   tenancyId        String

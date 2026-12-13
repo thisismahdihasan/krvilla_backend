@@ -18,6 +18,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` in development only. Every backend change updates it.
 - API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
 - Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
+- File storage: Cloudflare R2, a private bucket named `krvilla` (same Cloudflare account as StoreOps, separate bucket and a token that reaches only this bucket). The free 10 GB is plenty because photos are shrunk before they are stored.
 
 ## Business rules
 **Building**
@@ -52,7 +53,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **User**: email, password hash, role, status (Pending / Approved / Rejected / Disabled).
 - **Floor**, **Flat**: unique flat code.
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
-- **Document**: tenant files. Private storage; the database keeps only the file key.
+- **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
 - **Advance**: amount, status (Held / Adjusted / Forfeited).
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / advance adjustment), paid date, receipt token, receipt language.
@@ -84,7 +85,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Phase 3 — Tenants**
 - [x] Add and edit tenants, sublets, wifi, waste, meter info
-- [ ] Document upload to private storage
+- [x] Document upload to private storage
 
 **Phase 4 — Rent and receipts** (the main pain point)
 - [ ] Rent charges, partial payments, change-amount with reason
@@ -115,8 +116,10 @@ Phases 1–7 solve the real problem. Phase 8 is a bonus.
 - Backend hosting is not chosen yet (free tiers sleep or change rules; check before deploying). Needed before first deploy, not before coding.
 - Buy `krvilla.com` before the first real deploy.
 - Email provider for signup codes (phase 8), for example Resend.
-- Private file storage provider.
 - Check whether Imo supports a prefilled message link.
 - Is the 5-floor limit enough? (It is a setting, so it can change.)
 - Admins cannot change their own password yet (add a change-password endpoint).
-- When the backend is deployed: set `JWT_SECRET` (long and random) and `TRUST_PROXY_HOPS` (usually 1) in the hosting settings.
+- When the backend is deployed: set `JWT_SECRET` (long and random), `TRUST_PROXY_HOPS` (usually 1) and the four R2 values (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`) in the hosting settings.
+
+## Later ideas (not planned)
+- NID auto-fill: read the NID photo with an AI vision API (Claude or Gemini) to fill the tenant's name, NID number, date of birth, parents' names and address, and let the admin check before saving. Put off because every NID would go to another company's server (privacy) and, with 10 flats and 2–3 new tenants a year, it saves about 30 seconds per tenant. Worth building if this ever becomes a product for other landlords.
