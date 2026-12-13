@@ -17,6 +17,10 @@ model Advance {
   // Both are set together, only for an ADJUSTED or REFUNDED advance. A REFUNDED advance always has them.
   refundAmount Int?
   refundedOn   DateTime? @db.Date
+  // Taka of the advance we keep for ourselves, set when it is settled: all of it when FORFEITED,
+  // the part not given back when REFUNDED, or the leftover not given back after an adjustment.
+  // Empty while HELD or when nothing is kept. The income report shows it on its own line.
+  keptAmount   Int?
   // Why it was forfeited, or why part of the money was kept
   settledNote  String?
 
@@ -28,4 +32,5 @@ model Advance {
   // The income report reads advances by these days
   @@index([receivedOn])
   @@index([refundedOn])
+  @@index([settledOn])
 }

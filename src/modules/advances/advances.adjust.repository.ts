@@ -62,6 +62,7 @@ export function adjustAdvanceWithAudit(
         settledOn: input.adjustedOn,
         refundAmount: plan.refund?.amount ?? null,
         refundedOn: plan.refund?.on ?? null,
+        keptAmount: plan.keptAmount > 0 ? plan.keptAmount : null,
         settledNote: input.note,
       },
       select: { id: true },
@@ -105,13 +106,21 @@ export async function reopenAdjustedAdvance(
 ) {
   const advance = await tx.advance.findUnique({
     where: { tenancyId },
-    select: { id: true, status: true, settledOn: true, refundAmount: true, refundedOn: true, settledNote: true },
+    select: {
+      id: true,
+      status: true,
+      settledOn: true,
+      refundAmount: true,
+      refundedOn: true,
+      keptAmount: true,
+      settledNote: true,
+    },
   });
   if (advance?.status !== "ADJUSTED") return;
 
   await tx.advance.update({
     where: { id: advance.id },
-    data: { status: "HELD", settledOn: null, refundAmount: null, refundedOn: null, settledNote: null },
+    data: { status: "HELD", settledOn: null, refundAmount: null, refundedOn: null, keptAmount: null, settledNote: null },
     select: { id: true },
   });
   await tx.auditLog.create({
@@ -127,6 +136,7 @@ export async function reopenAdjustedAdvance(
           settledOn: advance.settledOn ? dateOnlyFromDate(advance.settledOn) : null,
           refundAmount: advance.refundAmount,
           refundedOn: advance.refundedOn ? dateOnlyFromDate(advance.refundedOn) : null,
+          keptAmount: advance.keptAmount,
           settledNote: advance.settledNote,
         },
       },

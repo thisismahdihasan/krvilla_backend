@@ -14,16 +14,14 @@ import {
   findTenancyForAdvance,
   fixAdvanceWithAudit,
   forfeitAdvanceWithAudit,
-  refundAdvanceWithAudit,
   sumAdvanceUsedForRent,
 } from "./advances.repository";
-import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment, planRefund } from "./advances.rules";
+import { assertAdvanceHeld, assertCanRecordAdvance, planAdjustment } from "./advances.rules";
 import type {
   AdjustAdvanceBody,
   FixAdvanceBody,
   ForfeitAdvanceBody,
   RecordAdvanceBody,
-  RefundAdvanceBody,
 } from "./advances.validation";
 
 type AdvanceRow = NonNullable<Awaited<ReturnType<typeof findAdvance>>>;
@@ -131,7 +129,7 @@ export async function adjustAdvance(actorId: string, tenancyId: string, body: Ad
   };
 }
 
-// Leaves without notice: we keep the advance. The month's rent was already paid as usual.
+// Leaves without notice: we keep the whole advance. The month's rent was already paid as usual.
 export async function forfeitAdvance(actorId: string, tenancyId: string, body: ForfeitAdvanceBody) {
   const forfeitedOn = body.forfeitedOn ?? todayInDhaka();
   assertNotAfterToday("The forfeit day", forfeitedOn, todayInDhaka());
@@ -141,31 +139,10 @@ export async function forfeitAdvance(actorId: string, tenancyId: string, body: F
   const forfeited = await forfeitAdvanceWithAudit(actorId, advance.id, {
     reason: body.reason,
     forfeitedOn: dateFromDateOnly(forfeitedOn),
+    amount: advance.amount,
   });
   if (!forfeited) {
     throw new ConflictError("This advance was just adjusted or forfeited by someone else");
-  }
-  return getAdvance(tenancyId);
-}
-
-// The tenant paid the last month's rent as usual, so the advance is given back: all of it, or less with a note.
-// It is not rent, so no rent payment or receipt is made. The income report shows it as a refund.
-export async function refundAdvance(actorId: string, tenancyId: string, body: RefundAdvanceBody) {
-  const refundedOn = body.refundedOn ?? todayInDhaka();
-  assertNotAfterToday("The refund day", refundedOn, todayInDhaka());
-
-  const advance = await findAdvanceOrThrow(tenancyId);
-  assertAdvanceHeld(advance.status);
-  const plan = planRefund(advance.amount, { refundAmount: body.refundAmount, note: body.note });
-
-  const refunded = await refundAdvanceWithAudit(actorId, advance.id, {
-    amount: plan.refundAmount,
-    refundedOn: dateFromDateOnly(refundedOn),
-    note: body.note ?? null,
-    keptAmount: plan.keptAmount,
-  });
-  if (!refunded) {
-    throw new ConflictError("This advance was just adjusted, forfeited or given back by someone else");
   }
   return getAdvance(tenancyId);
 }
@@ -178,7 +155,7 @@ async function findTenancyOrThrow(tenancyId: string) {
   return tenancy;
 }
 
-async function findAdvanceOrThrow(tenancyId: string) {
+export async function findAdvanceOrThrow(tenancyId: string) {
   await findTenancyOrThrow(tenancyId);
   const advance = await findAdvance(tenancyId);
   if (!advance) {

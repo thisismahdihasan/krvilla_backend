@@ -8,6 +8,7 @@ import {
   postAdvance,
   postForfeitAdvance,
   postRefundAdvance,
+  postVoidRefund,
 } from "./advances.controller";
 
 // Mounted at /tenancies/:tenancyId/advance. mergeParams lets these routes read :tenancyId.
@@ -21,3 +22,5 @@ advancesRouter.patch("/", patchAdvance);
 advancesRouter.post("/adjust", postAdjustAdvance);
 advancesRouter.post("/forfeit", postForfeitAdvance);
 advancesRouter.post("/refund", postRefundAdvance);
+// Voiding a wrong refund is for the SUPER_ADMIN only
+advancesRouter.post("/refund/void", requireRole("SUPER_ADMIN"), postVoidRefund);

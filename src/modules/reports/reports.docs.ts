@@ -11,6 +11,8 @@ export function registerReportsDocs(registry: OpenAPIRegistry) {
     summary:
       "Money that came in, month by month: rent by cash, bKash and Nagad, and new advances. " +
       "Rent paid from an advance is shown on its own and not counted again. Refunds are money out. " +
+      "Advance money we keep (forfeited, or not given back) is shown on its own line (advanceKept) " +
+      "and listed per tenant with the note (keptAdvances). " +
       "Voided payments are left out. At most 24 months; a year up to this month by default.",
     request: { query: incomeReportQuerySchema },
     responses: {

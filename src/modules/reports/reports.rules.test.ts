@@ -25,7 +25,8 @@ describe("month helpers", () => {
 });
 
 describe("buildIncomeReport", () => {
-  // Advance 9000 in January. March rent 8500 paid from the advance, 500 given back on 31 March.
+  // Advance 9000 in January. March rent 8500 paid from the advance, 300 given back on 31 March
+  // and 200 kept for a broken window.
   const report = buildIncomeReport(["2027-01", "2027-02", "2027-03"], {
     payments: [
       { paidOn: day("2027-01-05"), amount: 8500, source: "CASH" },
@@ -34,7 +35,8 @@ describe("buildIncomeReport", () => {
       { paidOn: day("2027-03-31"), amount: 8500, source: "ADVANCE_ADJUSTMENT" },
     ],
     advancesReceived: [{ day: day("2027-01-01"), amount: 9000 }],
-    refunds: [{ day: day("2027-03-31"), amount: 500 }],
+    refunds: [{ day: day("2027-03-31"), amount: 300 }],
+    kept: [{ day: day("2027-03-31"), amount: 200 }],
   });
 
   it("lists the newest month first", () => {
@@ -60,18 +62,25 @@ describe("buildIncomeReport", () => {
     assert.equal(march?.advanceAdjusted, 8500);
     assert.equal(march?.rent.total, 0);
     assert.equal(march?.totalReceived, 0);
-    assert.equal(march?.advanceRefunded, 500);
-    assert.equal(march?.netReceived, -500);
+    assert.equal(march?.advanceRefunded, 300);
+    assert.equal(march?.netReceived, -300);
+  });
+
+  it("shows the advance money we keep on its own line, not as new money", () => {
+    const march = report.months[0];
+    assert.equal(march?.advanceKept, 200);
+    assert.equal(report.totals.advanceKept, 200);
+    assert.equal(report.totals.totalReceived, 8500 + 8500 + 9000);
   });
 
   it("adds up the whole range without counting the advance twice", () => {
     assert.equal(report.totals.totalReceived, 8500 + 8500 + 9000);
     assert.equal(report.totals.advanceAdjusted, 8500);
-    assert.equal(report.totals.netReceived, 8500 + 8500 + 9000 - 500);
+    assert.equal(report.totals.netReceived, 8500 + 8500 + 9000 - 300);
   });
 
   it("shows a month with no money as zeros", () => {
-    const empty = buildIncomeReport(["2027-04"], { payments: [], advancesReceived: [], refunds: [] });
+    const empty = buildIncomeReport(["2027-04"], { payments: [], advancesReceived: [], refunds: [], kept: [] });
     assert.equal(empty.months[0]?.netReceived, 0);
   });
 });

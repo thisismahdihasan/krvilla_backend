@@ -55,9 +55,12 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Leaves without notice: the advance is kept (Forfeited), with a reason. The month's rent was already paid.
 - Pays the last month's rent as usual: the admin presses "Refund advance" and the whole advance is given back (Refunded), with the amount and day saved. Giving back less needs a note saying why the rest is kept. No rent payment or receipt is made, and the income report shows it as a refund.
 - Voiding the adjustment payment puts the advance back to Held and clears its refund, so it can be adjusted again.
+- A refund saved by mistake can be voided by the super admin with a reason. The advance goes back to Held, so the right refund can be saved again. Nothing is deleted: the old refund and the reason stay in the audit log.
+- Whatever part of the advance we keep (all of it when forfeited, or the part not given back after a refund or an adjustment) is saved as the kept amount, so it can be seen later.
 
 **Reports**
 - Monthly income report: the money that came in each month, counted by the day it came. Rent by cash, bKash and Nagad, and new advances. Rent paid from an advance is shown on its own and not counted again, because the advance was counted in the month it came. Refunds are money going out. Voided payments do not count.
+- Advance money we keep is shown on its own line ("advance kept") in the month it was decided, and listed per tenant and flat with the note saying why (advance 9,000, refunded 8,000: 1,000 kept). It is not counted as new money again, because the advance was counted when it came.
 
 **Reminders**
 - When a move-out date is set, the Telegram bot reminds the admin to put up the to-let sign, starting 25–30 days before, once or twice a day, until the admin marks the sign as up.
@@ -68,7 +71,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **Floor**, **Flat**: unique flat code.
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
 - **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
-- **Advance**: amount, day received, status (Held / Adjusted / Forfeited / Refunded), the day it was settled, refund amount and day, and the reason it was forfeited or part of it kept.
+- **Advance**: amount, day received, status (Held / Adjusted / Forfeited / Refunded), the day it was settled, refund amount and day, the kept amount, and the reason it was forfeited or part of it kept.
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / Nagad / advance adjustment), paid date, TrxID, note, receipt token, receipt language, and when, why and by whom it was voided.
 - **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.

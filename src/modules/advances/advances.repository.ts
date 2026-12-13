@@ -11,6 +11,7 @@ const advanceSelect = {
   note: true,
   refundAmount: true,
   refundedOn: true,
+  keptAmount: true,
   settledNote: true,
   createdAt: true,
   updatedAt: true,
@@ -97,12 +98,18 @@ export function fixAdvanceWithAudit(
 export function forfeitAdvanceWithAudit(
   actorId: string,
   advanceId: string,
-  forfeit: { reason: string; forfeitedOn: Date },
+  forfeit: { reason: string; forfeitedOn: Date; amount: number },
 ) {
   return prisma.$transaction(async (tx) => {
     const result = await tx.advance.updateMany({
       where: { id: advanceId, status: "HELD" },
-      data: { status: "FORFEITED", settledOn: forfeit.forfeitedOn, settledNote: forfeit.reason },
+      // We keep the whole advance
+      data: {
+        status: "FORFEITED",
+        settledOn: forfeit.forfeitedOn,
+        keptAmount: forfeit.amount,
+        settledNote: forfeit.reason,
+      },
     });
     if (result.count === 0) return false;
 
@@ -113,39 +120,6 @@ export function forfeitAdvanceWithAudit(
         entityId: advanceId,
         action: "ADVANCE_FORFEITED",
         details: { reason: forfeit.reason },
-      },
-      select: { id: true },
-    });
-    return true;
-  });
-}
-
-// Gives the advance back. Only a HELD advance. Returns false when it was adjusted, forfeited or refunded meanwhile.
-export function refundAdvanceWithAudit(
-  actorId: string,
-  advanceId: string,
-  refund: { amount: number; refundedOn: Date; note: string | null; keptAmount: number },
-) {
-  return prisma.$transaction(async (tx) => {
-    const result = await tx.advance.updateMany({
-      where: { id: advanceId, status: "HELD" },
-      data: {
-        status: "REFUNDED",
-        settledOn: refund.refundedOn,
-        refundAmount: refund.amount,
-        refundedOn: refund.refundedOn,
-        settledNote: refund.note,
-      },
-    });
-    if (result.count === 0) return false;
-
-    await tx.auditLog.create({
-      data: {
-        actorId,
-        entity: "ADVANCE",
-        entityId: advanceId,
-        action: "ADVANCE_REFUNDED",
-        details: { refundAmount: refund.amount, keptAmount: refund.keptAmount, note: refund.note },
       },
       select: { id: true },
     });

@@ -10,6 +10,7 @@ import {
   recordAdvanceBodySchema,
   refundAdvanceBodySchema,
   tenancyAdvanceParamsSchema,
+  voidRefundBodySchema,
 } from "./advances.validation";
 
 const json = (schema: z.ZodType) => ({ "application/json": { schema } });
@@ -81,7 +82,8 @@ export function registerAdvancesDocs(registry: OpenAPIRegistry) {
     method: "post",
     path: `${basePath}/forfeit`,
     summary:
-      "The tenant left without notice, so the advance is kept. It becomes FORFEITED with the reason. " +
+      "The tenant left without notice, so the advance is kept. It becomes FORFEITED with the reason, " +
+      "and keptAmount is the whole advance (shown in the income report). " +
       "Only a HELD advance. Written to the audit log.",
     request: { ...common.request, body: { content: json(forfeitAdvanceBodySchema) } },
     responses: {
@@ -96,12 +98,29 @@ export function registerAdvancesDocs(registry: OpenAPIRegistry) {
     path: `${basePath}/refund`,
     summary:
       "The \"Refund advance\" button: the tenant paid the last month's rent as usual, so the advance is given back. " +
-      "The whole advance unless a smaller refundAmount is sent, and keeping part of it needs a note. " +
+      "The whole advance unless a smaller refundAmount is sent, and keeping part of it needs a note " +
+      "(the kept part is saved as keptAmount and shows in the income report). " +
       "It becomes REFUNDED with the refund amount and day. No rent payment or receipt is made. " +
       "The income report shows it as a refund, not as rent. Only a HELD advance. Written to the audit log.",
     request: { ...common.request, body: { content: json(refundAdvanceBodySchema) } },
     responses: {
       200: { description: "The refunded advance", content: json(advanceSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "post",
+    path: `${basePath}/refund/void`,
+    summary:
+      "SUPER_ADMIN only. Void a refund saved by mistake, with a reason. The advance goes back to HELD, " +
+      "so the right refund can be saved again, and the wrong one no longer counts in the income report. " +
+      "Nothing is deleted: the old refund and the reason are written to the audit log. " +
+      "An adjustment is undone by voiding its rent payment instead.",
+    request: { ...common.request, body: { content: json(voidRefundBodySchema) } },
+    responses: {
+      200: { description: "The advance, HELD again", content: json(advanceSchema) },
       ...errorResponses(400, 401, 403, 404, 409),
     },
   });

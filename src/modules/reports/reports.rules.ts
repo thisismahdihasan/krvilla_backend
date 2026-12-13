@@ -16,6 +16,7 @@ export type IncomeAmounts = {
   advanceAdjusted: number;
   advanceRefunded: number;
   netReceived: number;
+  advanceKept: number;
 };
 
 export type IncomeMonth = IncomeAmounts & { month: string };
@@ -48,10 +49,12 @@ export function assertReportRange(from: string, to: string) {
 // Money is counted in the month of its day: a payment by its payment day, an advance by the day it came,
 // a refund by the day it was given back. Rent paid from an advance is shown on its own and is not new money,
 // because the advance was already counted when it came.
+// Advance money we keep (forfeited, or not given back) is counted in the month it was decided, on its own line.
+// It is not new money either, because the advance was counted when it came, but it shows what stays with us.
 // The payments passed in must not include voided ones.
 export function buildIncomeReport(
   months: string[],
-  money: { payments: PaymentForReport[]; advancesReceived: MoneyOnDay[]; refunds: MoneyOnDay[] },
+  money: { payments: PaymentForReport[]; advancesReceived: MoneyOnDay[]; refunds: MoneyOnDay[]; kept: MoneyOnDay[] },
 ) {
   const rows = new Map(months.map((month) => [month, emptyAmounts()]));
   const rowOf = (day: Date) => rows.get(monthOf(day));
@@ -72,6 +75,10 @@ export function buildIncomeReport(
     const row = rowOf(refund.day);
     if (row) row.advanceRefunded += refund.amount;
   }
+  for (const kept of money.kept) {
+    const row = rowOf(kept.day);
+    if (row) row.advanceKept += kept.amount;
+  }
 
   const monthRows: IncomeMonth[] = months.map((month) => ({ month, ...withTotals(rows.get(month) ?? emptyAmounts()) }));
   const totals = addUp(monthRows);
@@ -87,6 +94,7 @@ function emptyAmounts(): IncomeAmounts {
     advanceAdjusted: 0,
     advanceRefunded: 0,
     netReceived: 0,
+    advanceKept: 0,
   };
 }
 
@@ -111,6 +119,7 @@ function addUp(rows: IncomeAmounts[]): IncomeAmounts {
     sum.advanceReceived += row.advanceReceived;
     sum.advanceAdjusted += row.advanceAdjusted;
     sum.advanceRefunded += row.advanceRefunded;
+    sum.advanceKept += row.advanceKept;
   }
   return withTotals(sum);
 }

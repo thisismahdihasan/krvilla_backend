@@ -86,6 +86,10 @@ export const refundAdvanceBodySchema = z
   })
   .meta({ id: "RefundAdvanceBody" });
 
+export const voidRefundBodySchema = z
+  .object({ reason: reasonSchema.meta({ example: "Typed 8000 instead of 9000" }) })
+  .meta({ id: "VoidRefundBody" });
+
 export const advanceSchema = z
   .object({
     id: z.string(),
@@ -107,6 +111,11 @@ export const advanceSchema = z
         description:
           "Money given back: the leftover after the rent (ADJUSTED), or the advance itself (REFUNDED). Otherwise null.",
       }),
+    keptAmount: z.number().int().nullable().meta({
+      description:
+        "Taka of the advance we keep: all of it when FORFEITED, the part not given back when REFUNDED, " +
+        "or the leftover not given back after an adjustment. Empty while HELD or when nothing is kept.",
+    }),
     settledNote: z
       .string()
       .nullable()
@@ -129,3 +138,4 @@ export type FixAdvanceBody = z.infer<typeof fixAdvanceBodySchema>;
 export type AdjustAdvanceBody = z.infer<typeof adjustAdvanceBodySchema>;
 export type ForfeitAdvanceBody = z.infer<typeof forfeitAdvanceBodySchema>;
 export type RefundAdvanceBody = z.infer<typeof refundAdvanceBodySchema>;
+export type VoidRefundBody = z.infer<typeof voidRefundBodySchema>;
