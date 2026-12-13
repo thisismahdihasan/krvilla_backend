@@ -4,6 +4,7 @@ import { authRouter } from "../modules/auth/auth.route";
 import { buildingRouter } from "../modules/building/building.route";
 import { documentsRouter } from "../modules/documents/documents.route";
 import { healthRouter } from "../modules/health/health.route";
+import { receiptsRouter } from "../modules/receipts/receipts.route";
 import { rentChargesRouter } from "../modules/rent-charges/rent-charges.route";
 import { rentPaymentsRouter } from "../modules/rent-payments/rent-payments.route";
 import { tenanciesRouter } from "../modules/tenancies/tenancies.route";
@@ -24,6 +25,8 @@ const moduleRoutes: ModuleRoute[] = [
   { path: "/tenancies", router: tenanciesRouter },
   { path: "/rent-charges", router: rentChargesRouter },
   { path: "/rent-payments", router: rentPaymentsRouter },
+  // Public: opened from the link sent to the tenant, no login
+  { path: "/receipts", router: receiptsRouter },
 ];
 
 export const apiRouter = Router();

@@ -10,7 +10,7 @@ const tenancySelect = {
 
 const adminSelect = { id: true, name: true } as const;
 
-// Every field of a payment that a response shows. The receipt token stays out until receipts exist (phase 4b).
+// Every field of a payment that a response shows. The receipt token is only used to build the receipt link.
 export const paymentSelect = {
   id: true,
   amount: true,
@@ -19,6 +19,7 @@ export const paymentSelect = {
   transactionRef: true,
   note: true,
   receiptLanguage: true,
+  receiptToken: true,
   recordedBy: { select: adminSelect },
   createdAt: true,
   voidedAt: true,

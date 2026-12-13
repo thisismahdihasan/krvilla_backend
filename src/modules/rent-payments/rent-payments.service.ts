@@ -9,7 +9,7 @@ import { createPaymentWithAudit, findPaymentBasics, voidPaymentWithAudit } from 
 import { assertNotInFuture } from "./rent-payments.rules";
 import type { RecordPaymentBody, VoidPaymentBody } from "./rent-payments.validation";
 
-// A long random text. Later (phase 4b) it opens the receipt without logging in, so it must be impossible to guess.
+// A long random text. It opens the receipt without logging in, so it must be impossible to guess.
 function newReceiptToken() {
   return randomBytes(32).toString("base64url");
 }

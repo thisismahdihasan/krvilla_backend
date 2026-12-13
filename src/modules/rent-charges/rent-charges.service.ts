@@ -116,7 +116,8 @@ function formatSummary(row: ChargeSummaryRow) {
 }
 
 export function formatPayment(row: PaymentRow) {
-  const { voidedAt, voidReason, voidedBy, paidOn, ...rest } = row;
+  const { voidedAt, voidReason, voidedBy, paidOn, receiptToken, ...rest } = row;
   const voided = voidedAt && voidReason && voidedBy ? { at: voidedAt, reason: voidReason, by: voidedBy } : null;
-  return { ...rest, paidOn: dateOnlyFromDate(paidOn), voided };
+  // The token itself is not sent on its own: only as part of the receipt link
+  return { ...rest, paidOn: dateOnlyFromDate(paidOn), voided, receiptPath: `/api/v1/receipts/${receiptToken}` };
 }

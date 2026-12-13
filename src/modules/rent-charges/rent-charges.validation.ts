@@ -79,6 +79,11 @@ export const rentPaymentSchema = z
       .object({ at: timestampSchema, reason: z.string(), by: adminSchema })
       .nullable()
       .meta({ description: "Set when the payment was voided. A voided payment does not count." }),
+    receiptPath: z.string().meta({
+      description:
+        "Link to the receipt PDF. Opens without login, so it can be sent to the tenant. Add ?lang=EN or ?lang=BN to switch language.",
+      example: "/api/v1/receipts/Xq3v0mJ8sR2kT6yWb1nC4eH7uL9pA5dF0gZ2iK8oQ1s",
+    }),
   })
   .meta({ id: "RentPayment" });
 

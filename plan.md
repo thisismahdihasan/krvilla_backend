@@ -69,9 +69,21 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Remaining amount, Paid / Partial / Overdue and profile completion % are calculated, never stored.
 
 ## Receipts
-- The backend generates the PDF. Bangla font (Noto Sans Bengali) must be embedded. Test this early; it is the riskiest part.
+- The backend generates the PDF (A5) with the Hind Siliguri font embedded, the same font for Bangla and English. HarfBuzz shapes the Bangla letters and each letter is drawn as a shape, because pdfkit alone gets some Bangla letters wrong (like ে in ডিসেম্বর). The cost: text in the PDF cannot be selected.
+- Each receipt shows: receipt number (KRV- and the end of the payment id), date, tenant, flat, month, monthly rent, paid before, paid now, total paid, remaining, and how it was paid (with TrxID). Header: K.R Villa, address and mobile. No signature; the footer says it is computer-generated.
+- A voided payment's receipt still opens, stamped "বাতিল" / "CANCELLED" with the date and reason.
 - Bangla receipts use Bangla digits and month names from standard formatting, not AI translation. Names are stored in two fields instead.
 - Receipts are shared by a link with a long random token. Buttons: WhatsApp, Imo (if Imo supports a prefilled message, otherwise copy link).
+
+## Brand colors
+The website and the receipt use the same colors, so they look like one brand. The house is not painted yet, so the colors are not taken from it.
+- Primary green `#1E5B4B`: header, buttons, headings
+- Light green `#EEF5F2`: header band, highlighted rows, light backgrounds
+- Text `#1F2328`, muted text `#5F6670`
+- Border `#D5DBD8`
+- Red `#B3261E`: money still due, cancelled, errors
+- Paid green `#1E7A46`: fully paid
+- Font: Hind Siliguri (Bangla and English). The website will use it too.
 
 ## Phases
 **Phase 1 — Foundation**
@@ -97,7 +109,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Phase 4 — Rent and receipts** (the main pain point)
 - [x] Rent charges, partial payments, change-amount with reason, void with reason
-- [ ] Receipt PDF in Bangla and English
+- [x] Receipt PDF in Bangla and English, opened by a link with a long random token
 - [ ] Share buttons
 
 **Phase 5 — Advance, move-out and bills**
