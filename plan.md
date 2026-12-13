@@ -111,7 +111,7 @@ The website and the receipt use the same colors, so they look like one brand. Th
 **Phase 4 — Rent and receipts** (the main pain point)
 - [x] Rent charges, partial payments, change-amount with reason, void with reason
 - [x] Receipt PDF in Bangla and English, opened by a link with a long random token
-- [ ] Receipt as a PNG picture (same token, same `lang` choice as the PDF), for the receipt page
+- [x] Receipt as a PNG picture (same token, same `lang` choice as the PDF), for the receipt page
 - [ ] Receipt page on the website (picture, language switch, Download PDF) and share buttons
 
 **Phase 5 — Advance, move-out and bills**

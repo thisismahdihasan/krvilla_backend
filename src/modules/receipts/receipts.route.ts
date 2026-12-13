@@ -1,11 +1,12 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { getReceipt } from "./receipts.controller";
+import { getReceipt, getReceiptImage } from "./receipts.controller";
 
 export const receiptsRouter = Router();
 
 // Anyone with the link can open a receipt, without logging in. The long random token in the link is the key.
-// The limit stops someone from guessing tokens, and from making the server build PDFs all day: 30 per minute per visitor.
+// The limit stops someone from guessing tokens, and from making the server build receipts all day:
+// 30 per minute per visitor, PDFs and pictures counted together.
 const receiptLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 30,
@@ -15,3 +16,4 @@ const receiptLimiter = rateLimit({
 });
 
 receiptsRouter.get("/:token", receiptLimiter, getReceipt);
+receiptsRouter.get("/:token/png", receiptLimiter, getReceiptImage);
