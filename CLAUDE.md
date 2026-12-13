@@ -14,7 +14,7 @@ What we are building, the data model and the phases live in `plan.md`. Read it b
 - Prisma ORM + PostgreSQL (Neon)
 - Auth: JWT stored in an httpOnly cookie (never localStorage)
 - Validation: Zod on every request body, query and param
-- API docs: Swagger (OpenAPI 3.1), generated from the Zod schemas with `@asteasolutions/zod-to-openapi`, shown with `swagger-ui-express` at `/docs`. Served in development only, never in production.
+- API docs: Swagger (OpenAPI 3.1), generated from the Zod schemas with `@asteasolutions/zod-to-openapi`, shown with `swagger-ui-express` at `/docs`. Served in every environment, but only to a logged-in admin; anyone else is sent to `/docs/login`.
 - Package manager: pnpm only. Never use npm or yarn, and never commit `package-lock.json`. Commit `pnpm-lock.yaml`.
 
 ## Folder structure

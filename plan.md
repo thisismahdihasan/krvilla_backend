@@ -15,7 +15,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
 - Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
 - Reminders: Telegram bot. An external cron service calls a protected endpoint on the backend.
-- API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` in development only. Every backend change updates it.
+- API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` to logged-in admins only, in production too, so it can be checked from a phone. Every backend change updates it.
 - API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
 - Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
 - File storage: Cloudflare R2, a private bucket named `krvilla` (same Cloudflare account as StoreOps, separate bucket and a token that reaches only this bucket). The free 10 GB is plenty because photos are shrunk before they are stored.
@@ -34,10 +34,14 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Rent**
 - One rent charge per tenant per month, due by the 10th. After the 10th it shows as overdue.
+- The admin creates a month's charges with a "Generate this month's rent" button: one charge for every active main tenant, at their current rent. Pressing it again only adds the tenants still missing, never a double charge. A sublet tenant gets no charge, because they pay the main tenant. From phase 6 this runs by itself on the 1st.
+- A tenant who moved in by that month and had not moved out before it started gets the full rent. For a mid-month move-in or move-out, the admin changes the amount with a reason.
+- Status is calculated: Paid (nothing left), Unpaid (nothing paid, not past the 10th), Partial (some paid, not past the 10th), Overdue (money left after the 10th).
 - Partial payments are allowed. Each payment has its own receipt that shows: paid now, total paid, remaining.
 - Paying more than what is remaining is not allowed (checked on the server).
 - A bKash or Nagad transaction id (TrxID) is only a note the admin copies from their own bKash app or SMS. The website cannot check it. One transfer can pay several months, so the same TrxID can appear on different months, but not twice on the same month.
-- The admin can change a month's rent amount with a reason (for example a tenant who moves in mid-month pays half). The change is logged. There is no "force paid" button; the status comes from the numbers.
+- The admin can change a month's rent amount with a reason (for example a tenant who moves in mid-month pays half). The change is logged. The amount cannot go below what was already paid. There is no "force paid" button; the status comes from the numbers.
+- A wrong payment is never deleted. The admin voids it with a reason: it stays in the month's history, no longer counts, and the void is logged. The same TrxID can then be entered again.
 
 **Advance**
 - A new tenant pays advance (usually one month's rent) plus the first month's rent by the 10th.
@@ -56,7 +60,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
 - **Advance**: amount, status (Held / Adjusted / Forfeited).
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
-- **RentPayment**: charge, amount, source (cash / bKash / advance adjustment), paid date, receipt token, receipt language.
+- **RentPayment**: charge, amount, source (cash / bKash / Nagad / advance adjustment), paid date, TrxID, note, receipt token, receipt language, and when, why and by whom it was voided.
 - **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.
 - **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, paid or not.
 - **ReminderLog**, **AuditLog**.
@@ -88,7 +92,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - [x] Document upload to private storage
 
 **Phase 4 — Rent and receipts** (the main pain point)
-- [ ] Rent charges, partial payments, change-amount with reason
+- [x] Rent charges, partial payments, change-amount with reason, void with reason
 - [ ] Receipt PDF in Bangla and English
 - [ ] Share buttons
 
@@ -99,6 +103,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Phase 6 — Reminders**
 - [ ] Telegram bot and cron endpoint
+- [ ] Create each month's rent charges by itself on the 1st (the same work as the Generate button)
 - [ ] To-let reminders with reminder log
 
 **Phase 7 — Public website**

@@ -1,4 +1,5 @@
-// One row per payment. Remaining rent = amountDue minus the sum of these rows.
+// One row per payment. Remaining rent = amountDue minus the sum of the rows that are not voided.
+// A wrong payment is never deleted: it is voided with a reason and stays in the history.
 model RentPayment {
   id              String          @id @default(cuid())
   rentChargeId    String
@@ -6,20 +7,29 @@ model RentPayment {
   source          PaymentSource
   paidOn          DateTime        @db.Date
   // bKash or Nagad transaction id, when there is one. One transfer can pay several months,
-  // so the same id may appear on different rent charges, but not twice on the same one.
+  // so the same id may appear on different rent charges, but not twice on the same one
+  // (a partial unique index that skips voided payments, migration 20261213090000_rent_payment_void).
   transactionRef  String?
+  note            String?
   // Long random token. It is the only way to open the receipt without logging in.
   receiptToken    String          @unique
   receiptLanguage ReceiptLanguage @default(BN)
   recordedById    String
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+
+  // All three are set together when the payment is voided, and all three are empty otherwise
+  voidedAt   DateTime?
+  voidReason String?
+  voidedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   rentCharge RentCharge @relation(fields: [rentChargeId], references: [id], onDelete: Restrict)
-  recordedBy User       @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  recordedBy User       @relation("RecordedPayments", fields: [recordedById], references: [id], onDelete: Restrict)
+  voidedBy   User?      @relation("VoidedPayments", fields: [voidedById], references: [id], onDelete: Restrict)
 
-  @@unique([rentChargeId, transactionRef])
   @@index([rentChargeId])
   @@index([transactionRef])
   @@index([recordedById])
+  @@index([voidedById])
 }

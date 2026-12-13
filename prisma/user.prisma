@@ -10,7 +10,8 @@ model User {
 
   // Set when a tenant signs up and the admin links them to their tenancy (phase 8)
   tenancy         Tenancy?
-  recordedPayments RentPayment[]
+  recordedPayments RentPayment[] @relation("RecordedPayments")
+  voidedPayments   RentPayment[] @relation("VoidedPayments")
   auditLogs       AuditLog[]
 
   @@index([role, status])
