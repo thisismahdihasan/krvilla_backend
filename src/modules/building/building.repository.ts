@@ -1,9 +1,11 @@
 import { prisma } from "../../lib/prisma";
 
+const flatSelect = { id: true, side: true, code: true, electricityBillId: true } as const;
+
 const floorSelect = {
   id: true,
   number: true,
-  flats: { select: { id: true, side: true, code: true }, orderBy: { side: "asc" } },
+  flats: { select: flatSelect, orderBy: { side: "asc" } },
 } as const;
 
 export function findSetting() {
@@ -62,4 +64,11 @@ export function deleteFloorWithFlats(floorId: string) {
     prisma.flat.deleteMany({ where: { floorId } }),
     prisma.floor.delete({ where: { id: floorId }, select: { id: true } }),
   ]);
+}
+
+// Returns null when the flat does not exist
+export async function updateFlatBillId(flatId: string, electricityBillId: string | null) {
+  const found = await prisma.flat.findUnique({ where: { id: flatId }, select: { id: true } });
+  if (!found) return null;
+  return prisma.flat.update({ where: { id: flatId }, data: { electricityBillId }, select: flatSelect });
 }

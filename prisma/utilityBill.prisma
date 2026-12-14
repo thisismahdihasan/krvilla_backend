@@ -1,4 +1,6 @@
-// Postpaid electricity, wifi and waste. Prepaid electricity is the tenant's own business.
+// Postpaid electricity, wifi and waste: one bill per tenant, type and month.
+// Prepaid electricity is the tenant's own business and is not tracked.
+// Paid or not is worked out from the bill's payments, never stored.
 model UtilityBill {
   id        String      @id @default(cuid())
   tenancyId String
@@ -6,13 +8,50 @@ model UtilityBill {
   // Always the first day of the month
   month     DateTime    @db.Date
   amount    Int
-  isPaid    Boolean     @default(false)
-  paidOn    DateTime?   @db.Date
+  // The reason of the last amount change, if any
+  note      String?
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  tenancy  Tenancy              @relation(fields: [tenancyId], references: [id], onDelete: Restrict)
+  payments UtilityBillPayment[]
 
   @@unique([tenancyId, type, month])
   @@index([tenancyId])
+  @@index([month])
+}
+
+// One row each time a bill is marked paid. A bill is always paid in full, never in parts.
+// A wrong one is never deleted: it is voided with a reason and stays in the history.
+// Only one payment per bill can be not voided (a partial unique index, migration 20261214020000_utility_bill_payments).
+model UtilityBillPayment {
+  id             String        @id @default(cuid())
+  utilityBillId  String
+  // The bill's amount when it was paid. The amount cannot change while the bill is paid.
+  amount         Int
+  // CASH, BKASH or NAGAD. Never ADVANCE_ADJUSTMENT (a CHECK rule in the database).
+  source         PaymentSource
+  paidOn         DateTime      @db.Date
+  // bKash or Nagad transaction id, only a note
+  transactionRef String?
+  note           String?
+  recordedById   String
+
+  // All three are set together when the payment is voided, and all three are empty otherwise
+  voidedAt   DateTime?
+  voidReason String?
+  voidedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  utilityBill UtilityBill @relation(fields: [utilityBillId], references: [id], onDelete: Restrict)
+  recordedBy  User        @relation("RecordedBillPayments", fields: [recordedById], references: [id], onDelete: Restrict)
+  voidedBy    User?       @relation("VoidedBillPayments", fields: [voidedById], references: [id], onDelete: Restrict)
+
+  @@index([utilityBillId])
+  // The income report reads bill payments by this day
+  @@index([paidOn])
+  @@index([recordedById])
+  @@index([voidedById])
 }

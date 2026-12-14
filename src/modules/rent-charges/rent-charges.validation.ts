@@ -1,9 +1,6 @@
 import { z } from "zod";
-
-export const monthSchema = z
-  .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Month must look like 2026-12")
-  .meta({ example: "2026-12" });
+import { monthSchema } from "../../lib/month-schema";
+import { billSummarySchema } from "../utility-bills/utility-bills.validation";
 
 const daySchema = z.iso.date().meta({ example: "2026-12-10" });
 const timestampSchema = z.date().meta({ type: "string", format: "date-time" });
@@ -97,6 +94,10 @@ export const generateChargesResultSchema = z
     month: monthSchema,
     createdCount: z.number().int().meta({ description: "New charges made by this call" }),
     charges: z.array(rentChargeSummarySchema).meta({ description: "Every charge of the month, old and new" }),
+    billsCreatedCount: z.number().int().meta({ description: "New wifi and waste bills made by this call" }),
+    bills: z
+      .array(billSummarySchema)
+      .meta({ description: "Every utility bill of the month, old and new, electricity included" }),
   })
   .meta({ id: "GenerateRentChargesResult" });
 

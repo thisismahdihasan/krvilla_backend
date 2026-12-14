@@ -5,6 +5,7 @@ import {
   findAdvanceRefundsBetween,
   findAdvancesKeptBetween,
   findAdvancesReceivedBetween,
+  findBillPaymentsBetween,
   findPaymentsBetween,
 } from "./reports.repository";
 import { addMonths, assertReportRange, buildIncomeReport, type MoneyOnDay, monthsFromTo } from "./reports.rules";
@@ -18,11 +19,12 @@ export async function getIncomeReport(query: IncomeReportQuery) {
 
   const start = monthStart(from);
   const end = monthStart(addMonths(to, 1));
-  const [payments, advances, refunds, keptAdvances] = await Promise.all([
+  const [payments, advances, refunds, keptAdvances, billPayments] = await Promise.all([
     findPaymentsBetween(start, end),
     findAdvancesReceivedBetween(start, end),
     findAdvanceRefundsBetween(start, end),
     findAdvancesKeptBetween(start, end),
+    findBillPaymentsBetween(start, end),
   ]);
 
   const refundsOnDays: MoneyOnDay[] = refunds.flatMap((refund) =>
@@ -37,6 +39,7 @@ export async function getIncomeReport(query: IncomeReportQuery) {
     advancesReceived: advances.map((advance) => ({ day: advance.receivedOn, amount: advance.amount })),
     refunds: refundsOnDays,
     kept: keptOnDays,
+    billPayments,
   });
   return { from, to, ...report, keptAdvances: keptAdvances.map(formatKeptAdvance) };
 }

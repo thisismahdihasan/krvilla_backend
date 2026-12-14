@@ -37,6 +37,11 @@ describe("buildIncomeReport", () => {
     advancesReceived: [{ day: day("2027-01-01"), amount: 9000 }],
     refunds: [{ day: day("2027-03-31"), amount: 300 }],
     kept: [{ day: day("2027-03-31"), amount: 200 }],
+    billPayments: [
+      { paidOn: day("2027-02-10"), amount: 1350, source: "BKASH", type: "ELECTRICITY" },
+      { paidOn: day("2027-02-10"), amount: 500, source: "CASH", type: "WIFI" },
+      { paidOn: day("2027-03-02"), amount: 100, source: "CASH", type: "WASTE" },
+    ],
   });
 
   it("lists the newest month first", () => {
@@ -80,7 +85,32 @@ describe("buildIncomeReport", () => {
   });
 
   it("shows a month with no money as zeros", () => {
-    const empty = buildIncomeReport(["2027-04"], { payments: [], advancesReceived: [], refunds: [], kept: [] });
+    const empty = buildIncomeReport(["2027-04"], {
+      payments: [],
+      advancesReceived: [],
+      refunds: [],
+      kept: [],
+      billPayments: [],
+    });
     assert.equal(empty.months[0]?.netReceived, 0);
+    assert.equal(empty.months[0]?.billsCollected.total, 0);
+  });
+
+  it("shows bills collected on their own line, by type and by how they were paid", () => {
+    const february = report.months[1];
+    assert.deepEqual(february?.billsCollected, {
+      electricity: 1350,
+      wifi: 500,
+      waste: 0,
+      total: 1850,
+      paidBy: { cash: 500, bkash: 1350, nagad: 0 },
+    });
+  });
+
+  it("does not add bills to the rent money", () => {
+    const february = report.months[1];
+    assert.equal(february?.totalReceived, 8500);
+    assert.equal(report.totals.billsCollected.total, 1950);
+    assert.equal(report.totals.billsCollected.paidBy.cash, 600);
   });
 });

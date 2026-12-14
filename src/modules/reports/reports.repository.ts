@@ -38,3 +38,17 @@ export function findAdvancesKeptBetween(start: Date, end: Date) {
     orderBy: { settledOn: "desc" },
   });
 }
+
+// Bills marked paid, by the day the money came. Voided ones never count.
+export async function findBillPaymentsBetween(start: Date, end: Date) {
+  const rows = await prisma.utilityBillPayment.findMany({
+    where: { paidOn: { gte: start, lt: end }, voidedAt: null },
+    select: { paidOn: true, amount: true, source: true, utilityBill: { select: { type: true } } },
+  });
+  return rows.map((row) => ({
+    paidOn: row.paidOn,
+    amount: row.amount,
+    source: row.source,
+    type: row.utilityBill.type,
+  }));
+}

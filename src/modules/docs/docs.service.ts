@@ -10,6 +10,7 @@ import { registerReportsDocs } from "../reports/reports.docs";
 import { registerRentChargesDocs } from "../rent-charges/rent-charges.docs";
 import { registerRentPaymentsDocs } from "../rent-payments/rent-payments.docs";
 import { registerTenanciesDocs } from "../tenancies/tenancies.docs";
+import { registerUtilityBillsDocs } from "../utility-bills/utility-bills.docs";
 import { registerCommonDocs } from "./docs.common";
 
 export function buildOpenApiDocument() {
@@ -26,6 +27,7 @@ export function buildOpenApiDocument() {
   registerRentChargesDocs(registry);
   registerAdvancesDocs(registry);
   registerRentPaymentsDocs(registry);
+  registerUtilityBillsDocs(registry);
   registerReceiptsDocs(registry);
   registerReportsDocs(registry);
 

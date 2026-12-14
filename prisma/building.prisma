@@ -22,8 +22,11 @@ model Flat {
   side      FlatSide
   // Examples: GA, GB, 1A, 1B, 2A
   code      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  // Palli Bidyut bill account number of the flat's postpaid meter, copied into bKash to see and pay the bill.
+  // It stays the same for the meter, whoever lives there. Empty for a prepaid meter or when unknown.
+  electricityBillId String?  @unique
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   floor     Floor     @relation(fields: [floorId], references: [id], onDelete: Restrict)
   tenancies Tenancy[]

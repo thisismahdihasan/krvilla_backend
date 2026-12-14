@@ -85,9 +85,15 @@ export function pickTenanciesToCharge(
   month: string,
   alreadyChargedTenancyIds: Set<string>,
 ): TenancyForCharge[] {
-  return tenancies.filter((tenancy) => {
-    const movedInByThen = monthOf(tenancy.moveInDate) <= month;
-    const leftBefore = tenancy.moveOutDate !== null && monthOf(tenancy.moveOutDate) < month;
-    return movedInByThen && !leftBefore && !alreadyChargedTenancyIds.has(tenancy.id);
-  });
+  return tenancies.filter(
+    (tenancy) => livedThereInMonth(tenancy, month) && !alreadyChargedTenancyIds.has(tenancy.id),
+  );
+}
+
+// True when the tenant had moved in by that month and had not moved out before it started.
+// Rent and utility bills both use this.
+export function livedThereInMonth(tenancy: { moveInDate: Date; moveOutDate: Date | null }, month: string): boolean {
+  const movedInByThen = monthOf(tenancy.moveInDate) <= month;
+  const leftBefore = tenancy.moveOutDate !== null && monthOf(tenancy.moveOutDate) < month;
+  return movedInByThen && !leftBefore;
 }

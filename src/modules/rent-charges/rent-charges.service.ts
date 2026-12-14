@@ -2,6 +2,7 @@ import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-err
 import { dateOnlyFromDate } from "../../lib/date-only";
 import { thisMonthInDhaka, todayInDhaka } from "../../lib/dhaka-time";
 import { isUniqueViolation } from "../../lib/prisma-errors";
+import { generateFixedFeeBills } from "../utility-bills/utility-bills.service";
 import {
   changeAmountWithAudit,
   createChargesWithAudit,
@@ -26,8 +27,9 @@ type ChargeSummaryRow = Awaited<ReturnType<typeof listCharges>>[number];
 type ChargeDetailRow = NonNullable<Awaited<ReturnType<typeof findChargeDetail>>>;
 type PaymentRow = ChargeDetailRow["payments"][number];
 
-// The "generate this month's rent" button. Makes one charge for every tenant who pays rent that month.
-// Pressing it again only adds the tenants who are still missing, so it never makes a double charge.
+// The "generate this month's rent" button. Makes one charge for every tenant who pays rent that month,
+// and their wifi and waste bills from their fixed fees.
+// Pressing it again only adds the charges and bills that are still missing, so it never makes a double one.
 export async function generateMonthCharges(actorId: string, body: GenerateChargesBody) {
   const thisMonth = thisMonthInDhaka();
   const month = body.month ?? thisMonth;
@@ -55,7 +57,14 @@ export async function generateMonthCharges(actorId: string, body: GenerateCharge
     throw error;
   }
 
-  return { month, createdCount: toCharge.length, charges: await getCharges({ month }) };
+  const bills = await generateFixedFeeBills(actorId, month);
+  return {
+    month,
+    createdCount: toCharge.length,
+    charges: await getCharges({ month }),
+    billsCreatedCount: bills.createdCount,
+    bills: bills.bills,
+  };
 }
 
 export async function getCharges(query: ListChargesQuery) {
