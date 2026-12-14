@@ -14,7 +14,8 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Stack: Next.js + TypeScript (frontend), Express + Prisma + TypeScript (backend), PostgreSQL on Neon.
 - Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
 - Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
-- Reminders: Telegram bot. An external cron service calls a protected endpoint on the backend.
+- Reminders for the owner: Telegram bot (free). Only the admin's own reminders (to-let sign before a move-out, unpaid rent). An external cron service calls a protected endpoint on the backend.
+- Messages to tenants: WhatsApp or Imo, never Telegram (tenants use WhatsApp and Imo). Sent with a free WhatsApp click-to-chat link (`wa.me`), not the WhatsApp Cloud API, which costs money per message and needs Meta business verification, approved message templates and a separate number. Imo has no API, so Imo messages stay manual.
 - API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` to logged-in admins only, in production too, so it can be checked from a phone. Every backend change updates it.
 - API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
 - Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
@@ -62,6 +63,12 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Monthly income report: the money that came in each month, counted by the day it came. Rent by cash, bKash and Nagad, and new advances. Rent paid from an advance is shown on its own and not counted again, because the advance was counted in the month it came. Refunds are money going out. Voided payments do not count.
 - Advance money we keep is shown on its own line ("advance kept") in the month it was decided, and listed per tenant and flat with the note saying why (advance 9,000, refunded 8,000: 1,000 kept). It is not counted as new money again, because the advance was counted when it came.
 
+**Tenant messages**
+- The admin page has a "Send on WhatsApp" button. It opens WhatsApp on the admin's phone with the tenant's number and the message already written; the admin taps Send. Nothing is sent by the server.
+- For Imo there is a "Copy message" button; the admin pastes it into Imo by hand.
+- Messages: a bill was entered (with the amount), rent is due, and the receipt link.
+- The backend builds the message text and the `wa.me` link for each tenant, so the frontend only opens it. Phone `01XXXXXXXXX` becomes `8801XXXXXXXXX` in the link.
+
 **Reminders**
 - When a move-out date is set, the Telegram bot reminds the admin to put up the to-let sign, starting 25–30 days before, once or twice a day, until the admin marks the sign as up.
 - The cron endpoint must be safe to call twice. A reminder log prevents sending the same one again, and a missed reminder is caught on the next call.
@@ -85,7 +92,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - A voided payment's receipt still opens, stamped "বাতিল" / "CANCELLED" with the date and reason.
 - Every other receipt has a small stamp: "পরিশোধিত" / "PAID" in green when the month was fully paid after that payment, "আংশিক" / "PARTIAL" in red when money was still due. It is decided as of that payment, so an old receipt never changes when a later payment comes in.
 - Bangla receipts use Bangla digits and month names from standard formatting, not AI translation. Names are stored in two fields instead.
-- Receipts are shared by a link with a long random token. Buttons: WhatsApp, Imo (if Imo supports a prefilled message, otherwise copy link).
+- Receipts are shared by a link with a long random token. Buttons: "Send on WhatsApp" (see Tenant messages) and "Copy message" for Imo.
 - The shared link opens a receipt page on the website (`krvilla.com`), not a raw PDF. The page shows the receipt as a picture (PNG), because Android phones cannot show a PDF inside the page. At the top is a "বাংলা | English" switch; it starts in the tenant's receipt language. Below is a "Download PDF" button for the language shown. No login needed.
 
 ## Brand colors
@@ -132,10 +139,12 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [x] Monthly income report
 - [ ] Postpaid electricity, wifi and waste bills
 
-**Phase 6 — Reminders**
-- [ ] Telegram bot and cron endpoint
+**Phase 6 — Reminders and tenant messages**
+- [ ] Telegram bot (admin reminders only) and cron endpoint
 - [ ] Create each month's rent charges by itself on the 1st (the same work as the Generate button)
 - [ ] To-let reminders with reminder log
+- [ ] Unpaid rent reminder to the admin on Telegram
+- [ ] Message text and WhatsApp link per tenant from the backend (bill entered, rent due, receipt link); the "Send on WhatsApp" and "Copy message" buttons come with the frontend
 
 **Phase 7 — Public website**
 - [ ] Start of frontend work: a blank home page that reads the backend health
