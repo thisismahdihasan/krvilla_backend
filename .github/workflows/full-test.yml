@@ -1,0 +1,44 @@
+name: Full test
+
+# Run this by hand (Actions tab, "Full test", Run workflow) to check the live backend end to end.
+# It logs in, adds TEST flats and tenants, makes charges, pays, voids, prints receipts, enters an electricity bill,
+# tries advance and move-out, builds WhatsApp links (nothing is sent to WhatsApp), checks the income report,
+# and sends ONE Telegram message to the owner. Every step prints PASS or FAIL, and a summary comes at the end.
+# It stops without changing anything if a real tenant (name not starting with "TEST") is in the database.
+# Afterwards run "Reset database" to remove the test data.
+#
+# The repository is public, so this log is public too. The test prints no password, cookie, receipt link or phone number.
+# Needs these GitHub Secrets: API_URL, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD.
+on:
+  workflow_dispatch:
+
+# Never at the same time as "Reset database" or "Apply migrations"
+concurrency:
+  group: apply-migrations
+
+jobs:
+  full-test:
+    # Never run from a feature branch
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version is read from "packageManager" in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the full test
+        run: pnpm full-test
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
+          SUPER_ADMIN_PASSWORD: ${{ secrets.SUPER_ADMIN_PASSWORD }}
