@@ -14,12 +14,23 @@ export const monthlyMessageQuerySchema = z.object({
       "With none unpaid it changes nothing. electricity.available in the answer says whether there is one to add.",
   }),
   lang: languageSchema.meta({ description: "Message language. Leave empty for the tenant's language." }),
+  stage: z.enum(["FIRST", "REMINDER", "OVERDUE"]).optional().meta({
+    description:
+      "FIRST (default): the month's bill, sent on the 1st. REMINDER: \"একটু মনে করিয়ে দিচ্ছি\" with the days left " +
+      "until the 10th, sent on the 8th. OVERDUE: \"the time has passed\", polite but firm, sent on the 13th. " +
+      "The days are reminder settings.",
+  }),
 });
 
 export const billMessageParamsSchema = z.object({ id: z.string().min(1).meta({ description: "The utility bill's id" }) });
 
 export const billMessageQuerySchema = z.object({
   lang: languageSchema.meta({ description: "Message language. Leave empty for the tenant's language." }),
+  stage: z.enum(["NEW", "REMINDER"]).optional().meta({
+    description:
+      "NEW (default): the bill when it is entered. REMINDER (electricity only): \"একটু মনে করিয়ে দিচ্ছি\" " +
+      "with the days left until the tenant's last day. Needs Palli Bidyut's last date on the bill.",
+  }),
 });
 
 export const receiptMessageParamsSchema = z.object({ id: z.string().min(1).meta({ description: "The rent payment's id" }) });
@@ -81,6 +92,7 @@ export const monthlyMessageSchema = z
   .object({
     tenancy: messageTenantSchema,
     month: z.string().meta({ example: "2026-12" }),
+    stage: z.enum(["FIRST", "REMINDER", "OVERDUE"]),
     items: z.array(messageItemSchema).meta({
       description: "Only unpaid amounts, in this order: rent, waste, wifi, then electricity bills oldest first",
     }),
@@ -104,6 +116,11 @@ export const billMessageSchema = z
     type: z.enum(["ELECTRICITY", "WIFI", "WASTE"]),
     month: z.string().meta({ example: "2026-12" }),
     amount: z.number().int().meta({ example: 1200 }),
+    stage: z.enum(["NEW", "REMINDER"]),
+    tenantDeadline: z.string().nullable().meta({
+      description: "Electricity: the last day shown to the tenant. Empty when the bill has no Palli Bidyut last date.",
+      example: "2027-01-03",
+    }),
     ...sendableSchema,
   })
   .meta({ id: "BillTenantMessage" });

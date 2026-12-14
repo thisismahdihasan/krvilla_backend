@@ -13,6 +13,8 @@ const errorDescriptions = {
   404: "Not found",
   409: "This already exists, or it cannot be changed now",
   429: "Too many attempts",
+  502: "Telegram did not accept the request",
+  503: "Not set up yet: a setting is missing on the server",
 } as const;
 
 type ErrorStatus = keyof typeof errorDescriptions;

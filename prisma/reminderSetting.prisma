@@ -1,0 +1,59 @@
+// Exactly one row, with the id "main". The owner's Telegram reminders and the tenant message days.
+// The admin changes them from the API (Swagger now, the website later).
+model ReminderSetting {
+  id String @id @default("main")
+
+  // The hour (Dhaka time, 0-23) the daily Telegram summary is sent
+  digestHour Int @default(9)
+  // Up to 3 "remind me later" buttons under the summary, like [{"kind":"AFTER_HOURS","hours":1},{"kind":"AT_HOUR","hour":16}]
+  snoozeOptions Json @default("[{\"kind\":\"AFTER_HOURS\",\"hours\":1},{\"kind\":\"AT_HOUR\",\"hour\":16}]")
+
+  // Days of the month for the rent messages to tenants, and the day the bot says to phone those still unpaid
+  rentFirstDay    Int @default(1)
+  rentReminderDay Int @default(8)
+  rentOverdueDay  Int @default(13)
+  rentPhoneDay    Int @default(15)
+
+  // Electricity: the tenant's last day is this many days before Palli Bidyut's last day,
+  // and the reminder goes this many days before the tenant's last day
+  electricityTenantDaysBefore   Int @default(2)
+  electricityReminderDaysBefore Int @default(2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Exactly one row, with the id "main". What the bot has already done, so a second call does not repeat it.
+model BotState {
+  id String @id @default("main")
+
+  // The Dhaka day the daily summary was last sent
+  digestSentOn         DateTime? @db.Date
+  // When the owner pressed a "remind me later" button: send the summary again at this time
+  snoozedUntil         DateTime?
+  // The Dhaka day the owner pressed "আজ বিল আসেনি": the electricity part is left out for the rest of that day
+  electricityHiddenOn  DateTime? @db.Date
+  // The month (first day) whose summary was sent on the 1st of the next month
+  summarySentForMonth  DateTime? @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// One row each time the owner pressed "পাঠিয়েছি" (sent) for a tenant's WhatsApp message in Telegram,
+// so the bot stops offering it. month is the rent month (RENT_*) or the electricity bill's month (ELECTRICITY_*).
+model TenantMessageSend {
+  id        String            @id @default(cuid())
+  tenancyId String
+  kind      TenantMessageKind
+  month     DateTime          @db.Date
+  // The Dhaka day it was marked as sent
+  sentOn    DateTime          @db.Date
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  tenancy Tenancy @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+
+  @@unique([tenancyId, kind, month])
+  @@index([tenancyId])
+}

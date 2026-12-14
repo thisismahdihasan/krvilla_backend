@@ -77,6 +77,17 @@ enum ReminderType {
   TO_LET_SIGN
 }
 
+// The WhatsApp messages the Telegram bot offers to send to a tenant, in the order they are sent.
+// RENT_*: the monthly bill (rent, waste, wifi) on the 1st, a reminder on the 8th, and "the time has passed" on the 13th.
+// ELECTRICITY_*: the bill on the day it is entered, and a reminder a few days before the tenant's last day.
+enum TenantMessageKind {
+  RENT_FIRST
+  RENT_REMINDER
+  RENT_OVERDUE
+  ELECTRICITY_NEW
+  ELECTRICITY_REMINDER
+}
+
 enum AuditEntity {
   USER
   TENANCY

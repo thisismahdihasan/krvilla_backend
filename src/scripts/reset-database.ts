@@ -68,6 +68,7 @@ function wipeDatabase(prisma: PrismaClient) {
       await remove("utility bills", tx.utilityBill.deleteMany());
       await remove("advances", tx.advance.deleteMany());
       await remove("reminder logs", tx.reminderLog.deleteMany());
+      await remove("tenant message send marks", tx.tenantMessageSend.deleteMany());
       await remove("documents", tx.document.deleteMany());
       // Sublet tenants point to their main tenant, so they go first
       await remove("sublet tenants", tx.tenancy.deleteMany({ where: { mainTenancyId: { not: null } } }));
@@ -75,6 +76,8 @@ function wipeDatabase(prisma: PrismaClient) {
       await remove("flats", tx.flat.deleteMany());
       await remove("floors", tx.floor.deleteMany());
       await remove("building settings (the floor limit goes back to 5)", tx.buildingSetting.deleteMany());
+      await remove("reminder settings (back to the defaults)", tx.reminderSetting.deleteMany());
+      await remove("Telegram bot state", tx.botState.deleteMany());
       await remove("audit log rows", tx.auditLog.deleteMany());
       await remove("users other than the super admin", tx.user.deleteMany({ where: { role: { not: "SUPER_ADMIN" } } }));
       return deleted;

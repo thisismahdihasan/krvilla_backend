@@ -10,6 +10,12 @@ model UtilityBill {
   amount    Int
   // The reason of the last amount change, if any
   note      String?
+
+  // Electricity only. The last day printed on Palli Bidyut's paper bill: after it a late fee is added.
+  // The tenant is asked to pay a few days earlier (a setting), so we can pay Palli Bidyut in time.
+  palliBidyutLastDate DateTime? @db.Date
+  // The day we paid this bill to Palli Bidyut ourselves ("জমা দিয়েছি" in Telegram). Stops the bot's reminder.
+  paidToPalliBidyutOn DateTime? @db.Date
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 

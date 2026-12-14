@@ -14,7 +14,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Stack: Next.js + TypeScript (frontend), Express + Prisma + TypeScript (backend), PostgreSQL on Neon.
 - Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
 - Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
-- Reminders for the owner: Telegram bot (free). Only the admin's own reminders (to-let sign before a move-out, unpaid rent). An external cron service calls a protected endpoint on the backend.
+- Reminders for the owner: Telegram bot (free). Only the owner's own reminders, never messages to tenants. A GitHub Actions schedule calls a protected endpoint on the backend every hour (Render's free plan has no scheduled jobs). Telegram reaches the bot by webhook, not by polling, because the free server sleeps and restarts.
 - Messages to tenants: WhatsApp or Imo, never Telegram (tenants use WhatsApp and Imo). Sent with a free WhatsApp click-to-chat link (`wa.me`), not the WhatsApp Cloud API, which costs money per message and needs Meta business verification, approved message templates and a separate number. Imo has no API, so Imo messages stay manual.
 - API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` to logged-in admins only, in production too, so it can be checked from a phone. Every backend change updates it.
 - API URLs: every endpoint lives under `/api/v1` (health included). Each feature has its own route file; one main router lists them all. The API version only moves to `/api/v2` when a change breaks existing clients. This is not the same as project "version 1".
@@ -62,7 +62,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Utility bills**
 - Bills are per tenant and month: postpaid electricity, wifi and waste. Like rent, only a main tenant gets bills; a sublet tenant pays the main tenant.
 - A postpaid flat keeps its Palli Bidyut bill ID (bill account number) on the flat, not on the tenant, because the meter stays when tenants change. The admin copies it into bKash to see the bill. Two flats cannot have the same bill ID.
-- Electricity: the admin types in the month's amount by hand (from the paper bill or bKash), once per tenant and month. Only for a postpaid meter, for this month or an earlier one, and only for a month the tenant lived here. A tenant who has left can still get their last month's bill.
+- Electricity: the admin types in the month's amount by hand (from the paper bill or bKash), once per tenant and month. Only for a postpaid meter, for this month or an earlier one, and only for a month the tenant lived here. A tenant who has left can still get their last month's bill. Palli Bidyut's last date from the paper bill is entered with it (required), and both it and the day the owner paid Palli Bidyut can be changed later.
 - Wifi and waste: the "Generate this month's rent" button also makes them from the tenant's fixed fees. Pressing it again only adds the bills still missing, never a double bill (also when wifi is turned on later in the month).
 - A bill is paid in full, never in parts: cash, bKash or Nagad, with the TrxID (only a note) and the day. There is no receipt for bills for now.
 - A wrong "paid" mark is never deleted. The admin voids it with a reason: it stays in the bill's history, no longer counts, and the bill is unpaid again.
@@ -84,9 +84,22 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Messages use the tenant's language, and the other language can be chosen when sending. A new payment's receipt also starts in the tenant's language unless another is chosen. A receipt message uses the payment's receipt language.
 - The backend builds the message text and the `wa.me` link for each tenant, so the frontend only opens it. Phone `01XXXXXXXXX` becomes `8801XXXXXXXXX` in the link.
 
-**Reminders**
-- When a move-out date is set, the Telegram bot reminds the admin to put up the to-let sign, starting 25–30 days before, once or twice a day, until the admin marks the sign as up.
-- The cron endpoint must be safe to call twice. A reminder log prevents sending the same one again, and a missed reminder is caught on the next call.
+**Tenant message schedule**
+- Rent (with waste and wifi): the bill on the 1st, a friendly reminder on the 8th ("2 days left"), an overdue message on the 13th (polite but firm). On the 15th the bot tells the owner to phone whoever has still not paid; no more messages after that. Paid tenants get nothing but their receipt. Each message has its own wording, in Bangla and English, with ভাই/আপু.
+- A message is offered from its day until the next one's day, so a day the owner misses is not lost. Nothing new is offered on the 11th and 12th.
+- Electricity: the paper bill comes by hand any day between the 15th and 25th, with Palli Bidyut's last date on it. The admin enters the amount and that date. The tenant's last day is Palli Bidyut's date minus 2 days, so the owner can pay Palli Bidyut in time and there is no late fee. The tenant only ever sees their own last day. The bill message goes out when the bill is entered, a reminder 2 days before the tenant's last day, and after that day the bot tells the owner to phone.
+- Both electricity numbers (days before Palli Bidyut's date, days before the reminder) and all the rent days are settings the admin can change.
+- The bot never sends anything to a tenant. It shows a WhatsApp button per tenant; the owner taps it, WhatsApp opens with the message written, and he taps Send. Then he presses "পাঠিয়েছি" so the bot stops offering it.
+
+**Owner's Telegram bot**
+- One daily message at the owner's hour (default 9 AM, Dhaka time), sorted in sections, and nothing at all when there is nothing to do. It only answers the owner's own Telegram account.
+- Sections: "Generate" not pressed this month (from the 1st); tenant messages due today (WhatsApp + "পাঠিয়েছি" buttons); tenants to phone; rent unpaid after the 10th; last month's electricity bill not entered yet (from the 15th, with an "আজ বিল আসেনি" button that hides it for the day); Palli Bidyut bills to pay before their last date (with "জমা দিয়েছি"); move-outs in the next 7 days; to-let sign for a move-out in the next 30 days (with "সাইন লাগিয়েছি").
+- Snooze buttons under the message (up to 3, settings; default "১ ঘণ্টা পর" and "বিকাল ৪টায়") send it again later the same day.
+- A short summary of the month just ended on the 1st (rent, waste and wifi due and collected; electricity is left out because its bill has not come yet).
+- /today sends the message again, any time.
+- The hourly call is safe to repeat: the bot remembers what it sent today, so nothing goes twice, and a missed hour is caught by the next one.
+- The WhatsApp buttons open a signed link on the backend that is valid for 2 days. It writes the message with the amounts of that moment, so a tenant who paid in between is not asked again.
+- Replaced idea: making each month's rent charges by itself on the 1st. The bot reminds the owner to press "Generate" instead, so a wrong rent or a tenant who just left can be fixed first.
 
 ## Data model (draft)
 - **User**: email, password hash, role, status (Pending / Approved / Rejected / Disabled).
@@ -97,8 +110,9 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / Nagad / advance adjustment), paid date, TrxID, note, receipt token, receipt language, and when, why and by whom it was voided.
 - **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.
-- **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, the reason of the last amount change. Unique per tenancy, type and month.
+- **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, the reason of the last amount change, and for electricity Palli Bidyut's last date and the day the owner paid Palli Bidyut. Unique per tenancy, type and month.
 - **UtilityBillPayment**: bill, amount (always the whole bill), source (cash / bKash / Nagad), paid date, TrxID, note, and when, why and by whom it was voided. Only one payment per bill that is not voided.
+- **ReminderSetting** (one row): daily hour, snooze buttons, rent message days, electricity days. **BotState** (one row): what the bot sent today, a snooze, the electricity hide. **TenantMessageSend**: which tenant message the owner sent, for which month (one per tenant, kind and month).
 - **ReminderLog**, **AuditLog**.
 - Remaining amount, Paid / Partial / Overdue and profile completion % are calculated, never stored.
 
@@ -156,10 +170,13 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [x] Postpaid electricity, wifi and waste bills (bill ID on the flat, paid in full, void with reason, "bills collected" in the income report)
 
 **Phase 6 — Reminders and tenant messages**
-- [ ] Telegram bot (admin reminders only) and cron endpoint
-- [ ] Create each month's rent charges by itself on the 1st (the same work as the Generate button)
-- [ ] To-let reminders with reminder log
-- [ ] Unpaid rent reminder to the admin on Telegram
+- [x] Telegram bot (owner's reminders only, webhook) and hourly GitHub Actions call
+- [x] Daily message with buttons, snooze, /today and the monthly summary; settings editable in Swagger
+- [x] Tenant message schedule (1st, 8th, 13th, phone on the 15th) with its own wordings
+- [x] Electricity: Palli Bidyut's last date, the tenant's last day, the reminder and "জমা দিয়েছি"
+- [x] To-let sign reminder and move-out reminder
+- [x] Unpaid rent reminder to the owner on Telegram
+- [x] ~~Create each month's rent charges by itself on the 1st~~ replaced by a "Generate" reminder
 - [x] Message text and WhatsApp link per tenant from the backend (monthly rent + waste + wifi with a "+ current bill" option, a bill on its own, receipt link)
 - [ ] "Send on WhatsApp", "Copy message" and "+ current bill" buttons on the admin pages (come with the frontend)
 
@@ -182,6 +199,8 @@ Phases 1–7 solve the real problem. Phase 8 is a bonus.
 - Is the 5-floor limit enough? (It is a setting, so it can change.)
 - Admins cannot change their own password yet (add a change-password endpoint).
 - The "Reset database" workflow needs the four R2 values as GitHub Secrets too (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`), next to `DATABASE_URL`.
+- Telegram: make the bot with BotFather, then set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` and `CRON_SECRET` (32+ random characters) on Render, run `POST /api/v1/telegram/setup` once, and add `API_URL` and `CRON_SECRET` as GitHub Secrets for the hourly workflow.
+- Reminder settings page on the website (Swagger for now).
 - When the backend is deployed: set `JWT_SECRET` (long and random), `TRUST_PROXY_HOPS` (usually 1) and the four R2 values (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`) in the hosting settings.
 
 ## Later ideas (not planned)

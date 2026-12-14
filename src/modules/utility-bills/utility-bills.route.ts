@@ -5,6 +5,7 @@ import {
   getBillById,
   getBillList,
   patchBillAmount,
+  patchPalliBidyut,
   postBillPayment,
   postElectricityBill,
   postVoidBillPayment,
@@ -20,4 +21,5 @@ utilityBillsRouter.post("/electricity", postElectricityBill);
 utilityBillsRouter.post("/payments/:id/void", postVoidBillPayment);
 utilityBillsRouter.get("/:id", getBillById);
 utilityBillsRouter.patch("/:id/amount", patchBillAmount);
+utilityBillsRouter.patch("/:id/palli-bidyut", patchPalliBidyut);
 utilityBillsRouter.post("/:id/pay", postBillPayment);

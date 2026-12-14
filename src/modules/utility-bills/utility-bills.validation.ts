@@ -32,9 +32,31 @@ export const enterElectricityBodySchema = z
   .object({
     tenancyId: z.string().min(1).meta({ description: "The flat's main tenant, with a postpaid meter" }),
     month: monthSchema.meta({ description: "The bill's month. This month or earlier.", example: "2026-11" }),
-    amount: z.number().int().min(1).max(1_000_000).meta({ description: "Taka, from the paper bill or bKash", example: 1350 }),
+    amount: z.number().int().min(1).max(1_000_000).meta({ description: "Taka, from the paper bill", example: 1350 }),
+    palliBidyutLastDate: daySchema.meta({
+      description:
+        "The last day printed on Palli Bidyut's paper bill (after it a late fee is added). " +
+        "The tenant is asked to pay a few days before it (a reminder setting) and never sees this date. " +
+        "Must be in the 3 months after the bill's month.",
+      example: "2027-01-05",
+    }),
   })
   .meta({ id: "EnterElectricityBillBody" });
+
+export const palliBidyutBodySchema = z
+  .object({
+    lastDate: daySchema.optional().meta({ description: "Fix the last day typed from the paper bill" }),
+    paidOn: daySchema.nullable().optional().meta({
+      description:
+        "The day we paid this bill to Palli Bidyut ourselves (the \"জমা দিয়েছি\" button in Telegram). " +
+        "null takes a wrong mark back. Cannot be in the future.",
+      example: "2027-01-03",
+    }),
+  })
+  .refine((body) => body.lastDate !== undefined || body.paidOn !== undefined, {
+    message: "Send lastDate, paidOn or both",
+  })
+  .meta({ id: "PalliBidyutBody" });
 
 export const changeBillAmountBodySchema = z
   .object({
@@ -114,6 +136,17 @@ export const billSummarySchema = z
     status: billStatusSchema,
     paidOn: daySchema.nullable().meta({ description: "Day of the payment that counts, empty while unpaid" }),
     note: z.string().nullable().meta({ description: "The reason of the last amount change, if any" }),
+    palliBidyut: z
+      .object({
+        lastDate: daySchema.meta({ description: "Palli Bidyut's last day, from the paper bill" }),
+        tenantDeadline: daySchema.meta({
+          description: "The last day shown to the tenant: lastDate minus the electricityTenantDaysBefore setting",
+          example: "2027-01-03",
+        }),
+        paidOn: daySchema.nullable().meta({ description: "The day we paid Palli Bidyut, empty until then" }),
+      })
+      .nullable()
+      .meta({ description: "Electricity bills entered with Palli Bidyut's last date. Empty for wifi and waste." }),
   })
   .meta({ id: "UtilityBillSummary" });
 
@@ -123,6 +156,7 @@ export const billDetailSchema = billSummarySchema
 
 export type ListBillsQuery = z.infer<typeof listBillsQuerySchema>;
 export type EnterElectricityBody = z.infer<typeof enterElectricityBodySchema>;
+export type PalliBidyutBody = z.infer<typeof palliBidyutBodySchema>;
 export type ChangeBillAmountBody = z.infer<typeof changeBillAmountBodySchema>;
 export type PayBillBody = z.infer<typeof payBillBodySchema>;
 export type VoidBillPaymentBody = z.infer<typeof voidBillPaymentBodySchema>;

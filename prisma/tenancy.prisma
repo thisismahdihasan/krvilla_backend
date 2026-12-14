@@ -49,6 +49,7 @@ model Tenancy {
   rentCharges  RentCharge[]
   utilityBills UtilityBill[]
   reminderLogs ReminderLog[]
+  messageSends TenantMessageSend[]
 
   @@index([flatId])
   @@index([mainTenancyId])
