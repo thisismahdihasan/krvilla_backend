@@ -44,6 +44,10 @@ export function createPaymentWithAudit(
   });
 }
 
+export function findTenantLanguageOfCharge(rentChargeId: string) {
+  return prisma.rentCharge.findUnique({ where: { id: rentChargeId }, select: { tenancy: { select: { language: true } } } });
+}
+
 export function findPaymentBasics(id: string) {
   return prisma.rentPayment.findUnique({
     where: { id },

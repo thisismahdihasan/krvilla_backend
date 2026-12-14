@@ -1,4 +1,4 @@
-import type { Gender } from "../../generated/prisma/enums";
+import type { Gender, ReceiptLanguage } from "../../generated/prisma/enums";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
 import { thisMonthInDhaka, todayInDhaka } from "../../lib/dhaka-time";
 import { whatsappLink } from "../../lib/whatsapp";
@@ -21,6 +21,7 @@ type TenantRow = {
   nameEn: string;
   nameBn: string | null;
   gender: Gender | null;
+  language: ReceiptLanguage;
   phone: string;
   flat: { code: string };
 };
@@ -28,8 +29,6 @@ type TenantRow = {
 // The monthly message: rent, waste and wifi still unpaid, and electricity when asked for
 export async function getMonthlyMessage(query: MonthlyMessageQuery) {
   const month = query.month ?? thisMonthInDhaka();
-  const language = query.lang ?? "BN";
-
   const tenancy = await findTenancyForMessage(query.tenancyId);
   if (!tenancy) {
     throw new NotFoundError("Tenant not found");
@@ -37,6 +36,7 @@ export async function getMonthlyMessage(query: MonthlyMessageQuery) {
   if (tenancy.mainTenancyId !== null) {
     throw new BadRequestError("A sublet tenant pays the main tenant. Send the message to the flat's main tenant.");
   }
+  const language = query.lang ?? tenancy.language;
 
   const { charge, monthBills, electricityBills } = await findMonthMoney(tenancy.id, monthStart(month));
   if (!charge && monthBills.length === 0) {
@@ -75,8 +75,6 @@ export async function getMonthlyMessage(query: MonthlyMessageQuery) {
 
 // One bill on its own, mostly the electricity bill after the paper bill arrives
 export async function getBillMessage(billId: string, query: BillMessageQuery) {
-  const language = query.lang ?? "BN";
-
   const bill = await findBillForMessage(billId);
   if (!bill) {
     throw new NotFoundError("Bill not found");
@@ -84,6 +82,7 @@ export async function getBillMessage(billId: string, query: BillMessageQuery) {
   if (unpaidBill(bill) === 0) {
     throw new ConflictError("This bill is already paid or set to 0 taka, so there is nothing to ask for");
   }
+  const language = query.lang ?? bill.tenancy.language;
 
   const month = monthOf(bill.month);
   const text = billMessageText(

@@ -11,10 +11,10 @@ function errorFields(result: { success: boolean; error?: { issues: { path: Prope
 }
 
 describe("recordPaymentBodySchema", () => {
-  it("accepts a cash payment and uses Bangla receipts by default", () => {
+  it("accepts a cash payment and leaves the receipt language to the tenant's language", () => {
     const result = recordPaymentBodySchema.safeParse(cashPayment);
     assert.equal(result.success, true);
-    assert.equal(result.data?.receiptLanguage, "BN");
+    assert.equal(result.data?.receiptLanguage, undefined);
   });
 
   it("saves a bKash TrxID in capital letters", () => {

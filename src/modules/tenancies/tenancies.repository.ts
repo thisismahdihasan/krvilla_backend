@@ -1,4 +1,4 @@
-import type { Gender, MeterType, ReceiptNameOn, TenancyStatus } from "../../generated/prisma/enums";
+import type { Gender, MeterType, ReceiptLanguage, ReceiptNameOn, TenancyStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import type { FieldChanges } from "./tenancies.rules";
 
@@ -26,6 +26,7 @@ const detailSelect = {
   nameEn: true,
   nameBn: true,
   gender: true,
+  language: true,
   phone: true,
   rentAmount: true,
   meterType: true,
@@ -50,6 +51,7 @@ const editableSelect = {
   nameEn: true,
   nameBn: true,
   gender: true,
+  language: true,
   phone: true,
   rentAmount: true,
   meterType: true,
@@ -69,6 +71,7 @@ export type TenancyFields = {
   nameEn: string;
   nameBn: string | null;
   gender: Gender | null;
+  language: ReceiptLanguage;
   phone: string;
   rentAmount: number;
   meterType: MeterType;
@@ -105,6 +108,12 @@ export function findTenancyBasics(id: string) {
     where: { id },
     select: { id: true, flatId: true, status: true, mainTenancyId: true },
   });
+}
+
+// The language a new receipt starts in when the admin does not choose one
+export async function findTenancyLanguage(id: string): Promise<ReceiptLanguage | undefined> {
+  const tenancy = await prisma.tenancy.findUnique({ where: { id }, select: { language: true } });
+  return tenancy?.language;
 }
 
 export function findEditableTenancy(id: string) {

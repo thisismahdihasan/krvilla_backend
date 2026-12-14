@@ -28,10 +28,10 @@ describe("fixAdvanceBodySchema", () => {
 });
 
 describe("adjustAdvanceBodySchema", () => {
-  it("needs the month and makes a Bangla receipt by default", () => {
+  it("needs the month and leaves the receipt language to the tenant's language", () => {
     const result = adjustAdvanceBodySchema.safeParse({ month: "2027-03" });
     assert.equal(result.success, true);
-    assert.equal(result.data?.receiptLanguage, "BN");
+    assert.equal(result.data?.receiptLanguage, undefined);
     assert.equal(adjustAdvanceBodySchema.safeParse({}).success, false);
   });
 

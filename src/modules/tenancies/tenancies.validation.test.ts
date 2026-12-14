@@ -60,6 +60,11 @@ describe("createTenancyBodySchema", () => {
     assert.deepEqual(errorFields(result), ["phone"]);
   });
 
+  it("uses Bangla as the tenant's language unless English is chosen", () => {
+    assert.equal(createTenancyBodySchema.safeParse(validTenant).data?.language, "BN");
+    assert.equal(createTenancyBodySchema.safeParse({ ...validTenant, language: "EN" }).data?.language, "EN");
+  });
+
   it("takes an optional gender, MALE or FEMALE only", () => {
     assert.equal(createTenancyBodySchema.safeParse({ ...validTenant, gender: "FEMALE" }).success, true);
     assert.deepEqual(errorFields(createTenancyBodySchema.safeParse({ ...validTenant, gender: "OTHER" })), ["gender"]);

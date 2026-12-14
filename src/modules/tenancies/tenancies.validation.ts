@@ -13,6 +13,10 @@ const genderSchema = z
   .enum(["MALE", "FEMALE"])
   .meta({ description: "Bangla messages greet MALE as \"<name> ভাই\" and FEMALE as \"<name> আপু\". Empty: the name alone." });
 
+const languageSchema = z
+  .enum(["BN", "EN"])
+  .meta({ description: "Language of the tenant's messages and new receipts. Can still be changed for one message or payment." });
+
 const nameEnSchema = z.string().trim().min(1).max(100).meta({ example: "Abdul Karim" });
 const nameBnSchema = z.string().trim().min(1).max(100).meta({ example: "আব্দুল করিম" });
 const phoneSchema = z
@@ -49,6 +53,7 @@ export const createTenancyBodySchema = z
     nameEn: nameEnSchema,
     nameBn: nameBnSchema.optional(),
     gender: genderSchema.optional(),
+    language: languageSchema.default("BN"),
     phone: phoneSchema,
     rentAmount: takaSchema.meta({ description: "Monthly rent in taka", example: 15000 }),
     meterType: meterTypeSchema,
@@ -80,6 +85,7 @@ export const updateTenancyBodySchema = z
     nameEn: nameEnSchema.optional(),
     nameBn: nameBnSchema.nullable().optional(),
     gender: genderSchema.nullable().optional(),
+    language: languageSchema.optional(),
     phone: phoneSchema.optional(),
     rentAmount: takaSchema.optional().meta({ description: "Monthly rent in taka" }),
     meterType: meterTypeSchema.optional(),
@@ -145,6 +151,7 @@ export const tenancyDetailSchema = tenancySummarySchema
     subTenancies: z.array(personSchema),
     receiptNameOn: receiptNameOnSchema,
     gender: genderSchema.nullable(),
+    language: languageSchema,
     meterType: meterTypeSchema,
     meterNumber: z.string().nullable(),
     hasWifi: z.boolean(),

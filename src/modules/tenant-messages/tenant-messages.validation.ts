@@ -13,13 +13,13 @@ export const monthlyMessageQuerySchema = z.object({
       "each on its own line with its own month, because the paper bill comes a month late. " +
       "With none unpaid it changes nothing. electricity.available in the answer says whether there is one to add.",
   }),
-  lang: languageSchema.meta({ description: "Message language. Leave empty for Bangla." }),
+  lang: languageSchema.meta({ description: "Message language. Leave empty for the tenant's language." }),
 });
 
 export const billMessageParamsSchema = z.object({ id: z.string().min(1).meta({ description: "The utility bill's id" }) });
 
 export const billMessageQuerySchema = z.object({
-  lang: languageSchema.meta({ description: "Message language. Leave empty for Bangla." }),
+  lang: languageSchema.meta({ description: "Message language. Leave empty for the tenant's language." }),
 });
 
 export const receiptMessageParamsSchema = z.object({ id: z.string().min(1).meta({ description: "The rent payment's id" }) });

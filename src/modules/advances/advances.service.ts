@@ -5,6 +5,7 @@ import { isUniqueViolation } from "../../lib/prisma-errors";
 import { formatPayment, getChargeSummary } from "../rent-charges/rent-charges.service";
 import { monthStart } from "../rent-charges/rent-charges.rules";
 import { newReceiptToken } from "../rent-payments/rent-payments.service";
+import { findTenancyLanguage } from "../tenancies/tenancies.repository";
 import { describeChanges } from "../tenancies/tenancies.rules";
 import { adjustAdvanceWithAudit } from "./advances.adjust.repository";
 import {
@@ -99,6 +100,9 @@ export async function adjustAdvance(actorId: string, tenancyId: string, body: Ad
     throw new NotFoundError(`This tenant has no rent charge for ${body.month}. Generate that month's rent first.`);
   }
 
+  // Without a chosen language, the receipt is in the tenant's language
+  const receiptLanguage = body.receiptLanguage ?? (await findTenancyLanguage(tenancyId)) ?? "BN";
+
   const payment = await adjustAdvanceWithAudit(
     actorId,
     {
@@ -107,7 +111,7 @@ export async function adjustAdvance(actorId: string, tenancyId: string, body: Ad
       adjustedOn: dateFromDateOnly(adjustedOn),
       note: body.note ?? null,
       receiptToken: newReceiptToken(),
-      receiptLanguage: body.receiptLanguage,
+      receiptLanguage,
     },
     (advance, month) => {
       assertAdvanceHeld(advance.status);
