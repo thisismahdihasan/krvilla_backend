@@ -21,6 +21,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
 - File storage: Cloudflare R2, a private bucket named `krvilla` (same Cloudflare account as StoreOps, separate bucket and a token that reaches only this bucket). The free 10 GB is plenty because photos are shrunk before they are stored.
 - Test data reset: a manual "Reset database" GitHub workflow (type `RESET` to run it) deletes all data and the tenant files in R2, but keeps the SUPER_ADMIN and the tables. Never run it once real tenants are entered. There is no "delete everything" button in the app or the API.
+- Full live test: a manual "Full test" GitHub workflow runs the whole backend end to end against the live API (login, flats and tenants, NID upload, Generate, payments and receipts, electricity, advance and move-out, safe deletes, income report, tenant messages, one Telegram message) and prints PASS or FAIL per step with a summary. All its data is named `TEST...`; it refuses to run if a real tenant exists. Run "Reset database" after it. It needs the `API_URL` and `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` GitHub Secrets. WhatsApp is never sent, only links are built. The repository is public, so the log shows no password, receipt link or phone number.
 
 ## Business rules
 **Building**
@@ -145,6 +146,7 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [x] Neon database, Prisma schema, first migration
 - [x] Health check endpoint that reads from the database, safe server shutdown
 - [x] "Reset database" workflow to wipe test data (keeps the SUPER_ADMIN)
+- [x] "Full test" workflow: one click checks the live backend end to end
 
 **Phase 2 — Admin login and building**
 - [x] Create the first SUPER_ADMIN (manual workflow, only one can exist)
