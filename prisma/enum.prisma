@@ -17,6 +17,12 @@ enum FlatSide {
   B
 }
 
+// Used only to greet the tenant in Bangla messages: "ভাই" or "আপু". Empty means the name alone.
+enum Gender {
+  MALE
+  FEMALE
+}
+
 enum TenancyStatus {
   ACTIVE
   LEFT

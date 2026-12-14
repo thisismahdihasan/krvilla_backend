@@ -49,7 +49,7 @@ const sendableSchema = {
     description: "The message, ready to send. The \"Copy message\" button for Imo copies this.",
     example: [
       "*K.R Villa*",
-      "Assalamu Alaikum, Karim.",
+      "Dear Karim,",
       "December 2026 bill, Flat 2A:",
       "",
       "Rent: Tk 8,500",
@@ -64,7 +64,7 @@ const sendableSchema = {
   }),
   whatsappLink: z.string().meta({
     description: "wa.me link that opens WhatsApp with the tenant's number and this text. The admin taps Send.",
-    example: "https://wa.me/8801712345678?text=*K.R%20Villa*%0AAssalamu%20Alaikum%2C%20Karim.",
+    example: "https://wa.me/8801712345678?text=*K.R%20Villa*%0ADear%20Karim%2C",
   }),
 };
 

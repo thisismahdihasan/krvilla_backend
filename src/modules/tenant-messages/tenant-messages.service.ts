@@ -1,3 +1,4 @@
+import type { Gender } from "../../generated/prisma/enums";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
 import { thisMonthInDhaka, todayInDhaka } from "../../lib/dhaka-time";
 import { whatsappLink } from "../../lib/whatsapp";
@@ -15,7 +16,14 @@ import type { BillMessageQuery, MonthlyMessageQuery, ReceiptMessageQuery } from 
 // Messages for tenants: the backend writes the text and the WhatsApp link, the admin taps Send.
 // Nothing here sends anything or changes any data.
 
-type TenantRow = { id: string; nameEn: string; nameBn: string | null; phone: string; flat: { code: string } };
+type TenantRow = {
+  id: string;
+  nameEn: string;
+  nameBn: string | null;
+  gender: Gender | null;
+  phone: string;
+  flat: { code: string };
+};
 
 // The monthly message: rent, waste and wifi still unpaid, and electricity when asked for
 export async function getMonthlyMessage(query: MonthlyMessageQuery) {
@@ -133,7 +141,7 @@ export async function getReceiptMessage(paymentId: string, query: ReceiptMessage
 }
 
 function tenantOf(row: TenantRow) {
-  return { nameEn: row.nameEn, nameBn: row.nameBn, flatCode: row.flat.code };
+  return { nameEn: row.nameEn, nameBn: row.nameBn, gender: row.gender, flatCode: row.flat.code };
 }
 
 // The phone is left out: it is already inside the WhatsApp link

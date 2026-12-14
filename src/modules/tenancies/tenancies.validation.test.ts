@@ -60,6 +60,11 @@ describe("createTenancyBodySchema", () => {
     assert.deepEqual(errorFields(result), ["phone"]);
   });
 
+  it("takes an optional gender, MALE or FEMALE only", () => {
+    assert.equal(createTenancyBodySchema.safeParse({ ...validTenant, gender: "FEMALE" }).success, true);
+    assert.deepEqual(errorFields(createTenancyBodySchema.safeParse({ ...validTenant, gender: "OTHER" })), ["gender"]);
+  });
+
   it("refuses a rent of zero", () => {
     const result = createTenancyBodySchema.safeParse({ ...validTenant, rentAmount: 0 });
     assert.deepEqual(errorFields(result), ["rentAmount"]);
@@ -73,6 +78,7 @@ describe("updateTenancyBodySchema", () => {
 
   it("accepts null to clear an optional field", () => {
     assert.equal(updateTenancyBodySchema.safeParse({ nameBn: null }).success, true);
+    assert.equal(updateTenancyBodySchema.safeParse({ gender: null }).success, true);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { ReceiptLanguage, UtilityType } from "../../generated/prisma/enums";
+import type { Gender, ReceiptLanguage, UtilityType } from "../../generated/prisma/enums";
 import { RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
 import { formatMonth, formatTaka, RECEIPT_WORDS } from "../receipts/receipt-text";
 import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
@@ -9,7 +9,7 @@ import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
 // Each message is laid out like a small bill, so it looks neat on the tenant's phone:
 //
 //   *কে.আর ভিলা*                                    <- bold header (WhatsApp shows *text* in bold)
-//   আসসালামু আলাইকুম, করিম ভাই।
+//   আসসালামু আলাইকুম, করিম ভাই।                     <- ভাই or আপু from the tenant's gender
 //   ডিসেম্বর ২০২৬ মাসের বিল, ফ্ল্যাট 2A:
 //
 //   ভাড়া: ৳ ৮,৫০০
@@ -23,7 +23,7 @@ import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
 //   কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪
 
 type MessageWords = {
-  greeting: (name: string) => string;
+  greeting: (name: string, gender: Gender | null) => string;
   billHeading: (month: string, flat: string) => string;
   rentHeading: (month: string, flat: string) => string;
   items: Record<MessageItemType, string>;
@@ -37,9 +37,17 @@ type MessageWords = {
   footer: string;
 };
 
+// "করিম ভাই" for a man, "সালমা আপু" for a woman. With no gender saved, the name alone,
+// so nobody is called the wrong one.
+const BANGLA_TITLES: Record<Gender, string> = { MALE: "ভাই", FEMALE: "আপু" };
+
+function nameWithTitle(name: string, gender: Gender | null): string {
+  return gender === null ? name : `${name} ${BANGLA_TITLES[gender]}`;
+}
+
 const WORDS: Record<ReceiptLanguage, MessageWords> = {
   BN: {
-    greeting: (name) => `আসসালামু আলাইকুম, ${name} ভাই।`,
+    greeting: (name, gender) => `আসসালামু আলাইকুম, ${nameWithTitle(name, gender)}।`,
     billHeading: (month, flat) => `${month} মাসের বিল, ফ্ল্যাট ${flat}:`,
     rentHeading: (month, flat) => `${month} মাসের ভাড়া, ফ্ল্যাট ${flat}:`,
     items: { RENT: "ভাড়া", WASTE: "ময়লার বিল", WIFI: "ওয়াইফাই", ELECTRICITY: "বিদ্যুৎ বিল" },
@@ -54,7 +62,7 @@ const WORDS: Record<ReceiptLanguage, MessageWords> = {
     footer: "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
   },
   EN: {
-    greeting: (name) => `Assalamu Alaikum, ${name}.`,
+    greeting: (name) => `Dear ${name},`,
     billHeading: (month, flat) => `${month} bill, Flat ${flat}:`,
     rentHeading: (month, flat) => `${month} rent, Flat ${flat}:`,
     items: { RENT: "Rent", WASTE: "Waste bill", WIFI: "Wifi", ELECTRICITY: "Electricity bill" },
@@ -77,7 +85,7 @@ function bold(text: string): string {
 }
 
 // Who the message is for, and where they live. Bangla messages use the Bangla name when one was saved.
-export type MessageTenant = { nameEn: string; nameBn: string | null; flatCode: string };
+export type MessageTenant = { nameEn: string; nameBn: string | null; gender: Gender | null; flatCode: string };
 
 function tenantName(language: ReceiptLanguage, tenant: MessageTenant): string {
   return language === "BN" ? (tenant.nameBn ?? tenant.nameEn) : tenant.nameEn;
@@ -86,7 +94,8 @@ function tenantName(language: ReceiptLanguage, tenant: MessageTenant): string {
 // The top of every message: the house name in bold, the greeting, and what the message is about.
 // An empty line follows, so the amounts stand apart.
 function opening(language: ReceiptLanguage, tenant: MessageTenant, heading: string): string[] {
-  return [bold(RECEIPT_WORDS[language].house), WORDS[language].greeting(tenantName(language, tenant)), heading, ""];
+  const greeting = WORDS[language].greeting(tenantName(language, tenant), tenant.gender);
+  return [bold(RECEIPT_WORDS[language].house), greeting, heading, ""];
 }
 
 // The due day as it is written in the message. BN: "১০", EN: "10th"

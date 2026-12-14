@@ -13,6 +13,8 @@ model Tenancy {
 
   nameEn String
   nameBn String?
+  // Empty when not set. Bangla messages then greet the tenant by name only.
+  gender Gender?
   phone  String
 
   rentAmount Int

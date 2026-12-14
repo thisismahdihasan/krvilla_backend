@@ -1,4 +1,4 @@
-import type { MeterType, ReceiptNameOn, TenancyStatus } from "../../generated/prisma/enums";
+import type { Gender, MeterType, ReceiptNameOn, TenancyStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import type { FieldChanges } from "./tenancies.rules";
 
@@ -25,6 +25,7 @@ const detailSelect = {
   receiptNameOn: true,
   nameEn: true,
   nameBn: true,
+  gender: true,
   phone: true,
   rentAmount: true,
   meterType: true,
@@ -48,6 +49,7 @@ const editableSelect = {
   receiptNameOn: true,
   nameEn: true,
   nameBn: true,
+  gender: true,
   phone: true,
   rentAmount: true,
   meterType: true,
@@ -66,6 +68,7 @@ export type TenancyFields = {
   receiptNameOn: ReceiptNameOn;
   nameEn: string;
   nameBn: string | null;
+  gender: Gender | null;
   phone: string;
   rentAmount: number;
   meterType: MeterType;

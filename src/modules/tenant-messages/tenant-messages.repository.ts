@@ -4,6 +4,7 @@ const tenantSelect = {
   id: true,
   nameEn: true,
   nameBn: true,
+  gender: true,
   phone: true,
   flat: { select: { code: true } },
 } as const;

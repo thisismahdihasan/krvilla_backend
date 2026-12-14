@@ -9,6 +9,10 @@ const receiptNameOnSchema = z
   .enum(["TENANT", "MAIN_TENANT"])
   .meta({ description: "Whose name goes on the receipt. MAIN_TENANT is only allowed for a sublet tenant." });
 
+const genderSchema = z
+  .enum(["MALE", "FEMALE"])
+  .meta({ description: "Bangla messages greet MALE as \"<name> ভাই\" and FEMALE as \"<name> আপু\". Empty: the name alone." });
+
 const nameEnSchema = z.string().trim().min(1).max(100).meta({ example: "Abdul Karim" });
 const nameBnSchema = z.string().trim().min(1).max(100).meta({ example: "আব্দুল করিম" });
 const phoneSchema = z
@@ -44,6 +48,7 @@ export const createTenancyBodySchema = z
     receiptNameOn: receiptNameOnSchema.default("TENANT"),
     nameEn: nameEnSchema,
     nameBn: nameBnSchema.optional(),
+    gender: genderSchema.optional(),
     phone: phoneSchema,
     rentAmount: takaSchema.meta({ description: "Monthly rent in taka", example: 15000 }),
     meterType: meterTypeSchema,
@@ -74,6 +79,7 @@ export const updateTenancyBodySchema = z
     receiptNameOn: receiptNameOnSchema.optional(),
     nameEn: nameEnSchema.optional(),
     nameBn: nameBnSchema.nullable().optional(),
+    gender: genderSchema.nullable().optional(),
     phone: phoneSchema.optional(),
     rentAmount: takaSchema.optional().meta({ description: "Monthly rent in taka" }),
     meterType: meterTypeSchema.optional(),
@@ -138,6 +144,7 @@ export const tenancyDetailSchema = tenancySummarySchema
     mainTenancy: personSchema.nullable().meta({ description: "Set only for a sublet tenant" }),
     subTenancies: z.array(personSchema),
     receiptNameOn: receiptNameOnSchema,
+    gender: genderSchema.nullable(),
     meterType: meterTypeSchema,
     meterNumber: z.string().nullable(),
     hasWifi: z.boolean(),

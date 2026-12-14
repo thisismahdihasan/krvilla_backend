@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { billMessageText, monthlyMessageText, receiptMessageText } from "./tenant-messages.text";
 
-const karim = { nameEn: "Karim", nameBn: "করিম", flatCode: "2A" };
+const karim = { nameEn: "Karim", nameBn: "করিম", gender: "MALE" as const, flatCode: "2A" };
 const items = [
   { type: "RENT" as const, month: "2026-12", amount: 8500 },
   { type: "WASTE" as const, month: "2026-12", amount: 100 },
@@ -15,7 +15,7 @@ describe("monthlyMessageText", () => {
       monthlyMessageText("EN", karim, "2026-12", items, 9100, true),
       [
         "*K.R Villa*",
-        "Assalamu Alaikum, Karim.",
+        "Dear Karim,",
         "December 2026 bill, Flat 2A:",
         "",
         "Rent: Tk 8,500",
@@ -70,6 +70,14 @@ describe("monthlyMessageText", () => {
     assert.ok(text.includes("\nআসসালামু আলাইকুম, Karim ভাই।\n"));
   });
 
+  it("greets a woman with আপু, and only by name when no gender is saved", () => {
+    const salma = { nameEn: "Salma", nameBn: "সালমা", gender: "FEMALE" as const, flatCode: "3B" };
+    assert.ok(monthlyMessageText("BN", salma, "2026-12", items, 9100, true).includes("\nআসসালামু আলাইকুম, সালমা আপু।\n"));
+    const noGender = monthlyMessageText("BN", { ...karim, gender: null }, "2026-12", items, 9100, true);
+    assert.ok(noGender.includes("\nআসসালামু আলাইকুম, করিম।\n"));
+    assert.ok(monthlyMessageText("EN", salma, "2026-12", items, 9100, true).includes("\nDear Salma,\n"));
+  });
+
   it("asks to pay soon once the 10th has passed", () => {
     assert.ok(monthlyMessageText("EN", karim, "2026-12", items, 9100, false).includes("\nPlease pay as soon as you can.\n"));
     assert.ok(monthlyMessageText("BN", karim, "2026-12", items, 9100, false).includes("\nঅনুগ্রহ করে দ্রুত পরিশোধ করুন।\n"));
@@ -82,7 +90,7 @@ describe("billMessageText", () => {
       billMessageText("EN", karim, "2026-12", "ELECTRICITY", 1200, false),
       [
         "*K.R Villa*",
-        "Assalamu Alaikum, Karim.",
+        "Dear Karim,",
         "December 2026 bill, Flat 2A:",
         "",
         "Electricity bill: Tk 1,200",
@@ -106,7 +114,7 @@ describe("receiptMessageText", () => {
       text,
       [
         "*K.R Villa*",
-        "Assalamu Alaikum, Karim.",
+        "Dear Karim,",
         "December 2026 rent, Flat 2A:",
         "",
         "*Received: Tk 5,000*",
