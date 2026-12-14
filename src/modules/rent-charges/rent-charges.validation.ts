@@ -8,8 +8,8 @@ const timestampSchema = z.date().meta({ type: "string", format: "date-time" });
 export const rentStatusSchema = z.enum(["PAID", "PARTIAL", "UNPAID", "OVERDUE"]).meta({
   id: "RentStatus",
   description:
-    "Calculated, never stored. PAID: nothing left. UNPAID: nothing paid yet and not past the 10th. " +
-    "PARTIAL: some paid and not past the 10th. OVERDUE: money still left after the 10th.",
+    "Calculated, never stored. PAID: nothing left. UNPAID: nothing paid yet and not past dueDate. " +
+    "PARTIAL: some paid and not past dueDate. OVERDUE: money still left after dueDate.",
 });
 
 export const generateChargesBodySchema = z

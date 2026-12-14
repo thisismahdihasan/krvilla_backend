@@ -16,7 +16,26 @@ import type { CallbackQuery, TelegramUpdate } from "./telegram.validation";
 // What the bot does with a message or a button press. It only answers the owner's chat.
 // It understands /start and /today, and its own buttons. Anything else gets a short help line.
 
-const HELP = "কে.আর ভিলা বট চালু আছে ✅\n/today লিখলে আজকের কাজ দেখাব। প্রতিদিন নির্দিষ্ট সময়ে নিজে থেকেও পাঠাব।";
+const HELP = [
+  "🏠 কে.আর ভিলা বট চালু আছে।",
+  "",
+  "/today — আজকের কাজের তালিকা",
+  "",
+  "প্রতিদিন আপনার ঠিক করা সময়ে কাজের তালিকা পাঠাব। কোনো কাজ না থাকলে মেসেজ পাঠাব না।",
+].join("\n");
+
+// The note that pops up after a button is pressed. Telegram cuts these at 200 characters.
+const NOTES = {
+  oldButton: "পুরোনো বাটন। /today দিয়ে নতুন তালিকা নিন।",
+  snoozeGone: "এই রিমাইন্ডারের সময়টি আর সেটিংসে নেই।",
+  snoozed: (label: string) => `ঠিক আছে, ${label} আবার মনে করিয়ে দেব।`,
+  electricityHidden: "আজ আর বিদ্যুৎ বিল যোগ করার কথা মনে করাব না।",
+  sent: "মেসেজ পাঠানো হয়েছে হিসেবে রাখা হলো। ✅",
+  palliBidyutPaid: "পল্লী বিদ্যুতের বিল জমা হয়েছে হিসেবে রাখা হলো। ✅",
+  toLetPosted: "To-Let সাইন লাগানো হয়েছে হিসেবে রাখা হলো। ✅",
+  failed: "কাজটা হয়নি। আবার চেষ্টা করুন।",
+  failedBecause: (reason: string) => `কাজটা হয়নি। কারণ: ${reason}`,
+};
 
 // Tells Telegram where to send updates. apiOrigin is this API's public https address.
 export async function setUpWebhook(apiOrigin: string) {
@@ -40,7 +59,10 @@ export async function handleUpdate(update: TelegramUpdate, apiOrigin: string) {
     // Before the owner's chat id is saved, /start tells the owner the number to save. Nothing else is answered.
     if (!owner) {
       if (text.startsWith("/start")) {
-        await sendMessage(chatId, `আপনার chat id: <code>${chatId}</code>\nRender-এ TELEGRAM_OWNER_CHAT_ID হিসেবে এটা দিন।`);
+        await sendMessage(
+          chatId,
+          `আপনার Telegram Chat ID:\n<code>${chatId}</code>\n\nRender-এর Environment Variables-এ TELEGRAM_OWNER_CHAT_ID হিসেবে এই নম্বরটি দিন।`,
+        );
       }
       return;
     }
@@ -62,14 +84,14 @@ export async function handleUpdate(update: TelegramUpdate, apiOrigin: string) {
 async function handleButton(query: CallbackQuery) {
   const action = query.data ? decodeButton(query.data) : null;
   if (!action) {
-    await answerButton(query.id, "এই বাটন আর কাজ করে না");
+    await answerButton(query.id, NOTES.oldButton);
     return;
   }
   let note: string;
   try {
     note = await runAction(action);
   } catch (error) {
-    note = error instanceof AppError ? `হলো না: ${error.message}` : "হলো না, পরে আবার চেষ্টা করুন";
+    note = error instanceof AppError ? NOTES.failedBecause(error.message) : NOTES.failed;
     await answerButton(query.id, note.slice(0, 190));
     return;
   }
@@ -86,22 +108,22 @@ async function runAction(action: ButtonAction): Promise<string> {
     case "SNOOZE": {
       const settings = await getReminderSettings();
       const option = settings.snoozeOptions[action.index];
-      if (!option) return "এই বাটন আর নেই";
+      if (!option) return NOTES.snoozeGone;
       await setSnooze(snoozeUntil(option, now, today, hourInDhaka(now)));
-      return `ঠিক আছে, ${snoozeLabel(option)} আবার পাঠাব`;
+      return NOTES.snoozed(snoozeLabel(option));
     }
     case "HIDE_ELECTRICITY":
       await hideElectricityFor(dateFromDateOnly(today));
-      return "ঠিক আছে, আজ আর বিদ্যুৎ বিলের কথা বলব না";
+      return NOTES.electricityHidden;
     case "SENT":
       await markSent(action.target, today);
-      return "পাঠানো লেখা হলো ✅";
+      return NOTES.sent;
     case "PALLI_BIDYUT_PAID":
       await updatePalliBidyut(null, action.billId, { paidOn: today });
-      return "পল্লী বিদ্যুৎ-এ জমা লেখা হলো ✅";
+      return NOTES.palliBidyutPaid;
     case "TO_LET_POSTED":
       if (!(await markToLetPosted(action.tenancyId))) throw new AppError(404, "ভাড়াটিয়া পাওয়া যায়নি");
-      return "To-Let সাইন লেখা হলো ✅";
+      return NOTES.toLetPosted;
   }
 }
 

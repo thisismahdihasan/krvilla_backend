@@ -61,18 +61,21 @@ export async function getWhatsappRedirect(req: Request, res: Response) {
   const note = (status: number, text: string) => res.status(status).type("text/plain; charset=utf-8").send(text);
 
   if (target === null) {
-    note(404, "লিংকটি ঠিক নেই।");
+    note(404, "লিংকটি কাজ করছে না। Telegram-এ /today লিখে নতুন লিংক নিন।");
     return;
   }
   if (target === "EXPIRED") {
-    note(410, "এই লিংকের মেয়াদ শেষ। Telegram-এ /today লিখে নতুন লিংক নিন।");
+    note(410, "এই লিংকের মেয়াদ শেষ হয়ে গেছে। Telegram-এ /today লিখে নতুন লিংক নিন।");
     return;
   }
   try {
     res.redirect(302, await whatsappLinkFor(target));
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
-    note(error.statusCode, `মেসেজ বানানো গেল না: ${error.message}`);
+    note(
+      error.statusCode,
+      `মেসেজ তৈরি করা যায়নি।\n\nকারণ: ${error.message}\n\nTelegram-এ /today লিখে বর্তমান কাজের তালিকা দেখুন।`,
+    );
   }
 }
 

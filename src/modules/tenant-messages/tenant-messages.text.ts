@@ -1,5 +1,4 @@
 import type { Gender, ReceiptLanguage, UtilityType } from "../../generated/prisma/enums";
-import { RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
 import { formatMonth, formatTaka, RECEIPT_WORDS } from "../receipts/receipt-text";
 import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
 
@@ -8,24 +7,25 @@ import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
 //
 // Each message is laid out like a small bill, so it looks neat on the tenant's phone:
 //
-//   *কে.আর ভিলা*                                    <- bold header (WhatsApp shows *text* in bold)
-//   আসসালামু আলাইকুম, করিম ভাই।                     <- ভাই or আপু from the tenant's gender
-//   ডিসেম্বর ২০২৬ মাসের বিল, ফ্ল্যাট 2A:
+//   *কে.আর ভিলা*                          <- bold header (WhatsApp shows *text* in bold)
+//   আসসালামু আলাইকুম, করিম ভাই।           <- ভাই or আপু from the tenant's gender
 //
-//   ভাড়া: ৳ ৮,৫০০
+//   ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A
+//
+//   বাসা ভাড়া: ৳ ৮,৫০০
 //   ময়লার বিল: ৳ ১০০
-//   বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০            <- an item from another month shows its month
+//   বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০    <- an item from another month shows its month
 //   ━━━━━━━━━━
 //   *মোট: ৳ ৯,৭০০*
 //
-//   অনুগ্রহ করে ১০ তারিখের মধ্যে পরিশোধ করুন।
+//   ৮ তারিখের মধ্যে বিলটা দিয়ে দেবেন।
+//
 //   ধন্যবাদ।
-//   কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪
+//   কে.আর ভিলা | 01880230924               <- English digits, so WhatsApp lets the tenant tap to call
 
 type MessageWords = {
   greeting: (name: string, gender: Gender | null) => string;
-  billHeading: (month: string, flat: string) => string;
-  rentHeading: (month: string, flat: string) => string;
+  heading: (month: string, flat: string) => string;
   items: Record<MessageItemType, string>;
   total: string;
   received: string;
@@ -37,43 +37,42 @@ type MessageWords = {
   footer: string;
 };
 
-// "করিম ভাই" for a man, "সালমা আপু" for a woman. With no gender saved, the name alone,
-// so nobody is called the wrong one.
+// "করিম ভাই" for a man, "সালমা আপু" for a woman
 const BANGLA_TITLES: Record<Gender, string> = { MALE: "ভাই", FEMALE: "আপু" };
 
-function nameWithTitle(name: string, gender: Gender | null): string {
-  return gender === null ? name : `${name} ${BANGLA_TITLES[gender]}`;
+// With no gender saved, only the salam, with no name, so nobody is called the wrong one
+function banglaGreeting(name: string, gender: Gender | null): string {
+  if (gender === null) return "আসসালামু আলাইকুম।";
+  return `আসসালামু আলাইকুম, ${name} ${BANGLA_TITLES[gender]}।`;
 }
 
 export const WORDS: Record<ReceiptLanguage, MessageWords> = {
   BN: {
-    greeting: (name, gender) => `আসসালামু আলাইকুম, ${nameWithTitle(name, gender)}।`,
-    billHeading: (month, flat) => `${month} মাসের বিল, ফ্ল্যাট ${flat}:`,
-    rentHeading: (month, flat) => `${month} মাসের ভাড়া, ফ্ল্যাট ${flat}:`,
-    items: { RENT: "ভাড়া", WASTE: "ময়লার বিল", WIFI: "ওয়াইফাই", ELECTRICITY: "বিদ্যুৎ বিল" },
+    greeting: banglaGreeting,
+    heading: (month, flat) => `${month} | ফ্ল্যাট ${flat}`,
+    items: { RENT: "বাসা ভাড়া", WASTE: "ময়লার বিল", WIFI: "ওয়াইফাই বিল", ELECTRICITY: "বিদ্যুৎ বিল" },
     total: "মোট",
-    received: "বুঝে পেয়েছি",
-    adjusted: "অগ্রিম থেকে সমন্বয়",
-    receipt: "রসিদ:",
-    payBy: (day) => `অনুগ্রহ করে ${day} তারিখের মধ্যে পরিশোধ করুন।`,
-    paySoon: "অনুগ্রহ করে দ্রুত পরিশোধ করুন।",
+    received: "বিল বাবদ পেয়েছি",
+    adjusted: "অগ্রিম থেকে নেওয়া হয়েছে",
+    receipt: "আপনার রসিদ:",
+    payBy: (day) => `${day} তারিখের মধ্যে বিলটা দিয়ে দেবেন।`,
+    paySoon: "বিলটা যত তাড়াতাড়ি সম্ভব দিয়ে দেবেন।",
     thanks: "ধন্যবাদ।",
     // The same mobile number as the receipt header
-    footer: "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
+    footer: "কে.আর ভিলা | 01880230924",
   },
   EN: {
     greeting: (name) => `Dear ${name},`,
-    billHeading: (month, flat) => `${month} bill, Flat ${flat}:`,
-    rentHeading: (month, flat) => `${month} rent, Flat ${flat}:`,
-    items: { RENT: "Rent", WASTE: "Waste bill", WIFI: "Wifi", ELECTRICITY: "Electricity bill" },
+    heading: (month, flat) => `${month} | Flat ${flat}`,
+    items: { RENT: "Rent", WASTE: "Waste collection", WIFI: "Wi-Fi", ELECTRICITY: "Electricity" },
     total: "Total",
-    received: "Received",
-    adjusted: "Adjusted from advance",
-    receipt: "Receipt:",
-    payBy: (day) => `Please pay by the ${day}.`,
-    paySoon: "Please pay as soon as you can.",
+    received: "Payment received",
+    adjusted: "Deducted from advance",
+    receipt: "Your receipt:",
+    payBy: (day) => `Please make the payment by the ${day}.`,
+    paySoon: "Please make the payment as soon as possible.",
     thanks: "Thank you.",
-    footer: "K.R Villa, Mobile: 01880230924",
+    footer: "K.R Villa | 01880230924",
   },
 };
 
@@ -91,19 +90,29 @@ function tenantName(language: ReceiptLanguage, tenant: MessageTenant): string {
   return language === "BN" ? (tenant.nameBn ?? tenant.nameEn) : tenant.nameEn;
 }
 
-// The top of every message: the house name in bold, the greeting, and what the message is about.
-// An empty line follows, so the amounts stand apart.
-export function opening(language: ReceiptLanguage, tenant: MessageTenant, heading: string): string[] {
+// The top of every message: the house name in bold, the greeting, then the first line on its own
+// (usually "ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A"), with empty lines around it so the amounts stand apart.
+export function opening(language: ReceiptLanguage, tenant: MessageTenant, firstLine: string): string[] {
   const greeting = WORDS[language].greeting(tenantName(language, tenant), tenant.gender);
-  return [bold(RECEIPT_WORDS[language].house), greeting, heading, ""];
+  return [bold(RECEIPT_WORDS[language].house), greeting, "", firstLine, ""];
 }
 
-// The due day as it is written in the message. BN: "১০", EN: "10th"
-function dueDayText(language: ReceiptLanguage): string {
+// The end of every message: an empty line, "ধন্যবাদ।" and the house name with the mobile number
+export function closing(language: ReceiptLanguage): string[] {
+  return ["", WORDS[language].thanks, WORDS[language].footer];
+}
+
+// The month and flat line at the top of most messages: "ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A"
+export function monthAndFlat(language: ReceiptLanguage, month: string, flatCode: string): string {
+  return WORDS[language].heading(formatMonth(language, month), flatCode);
+}
+
+// The last day to pay as it is written in the message. BN: "৮", EN: "8th"
+function dueDayText(language: ReceiptLanguage, day: number): string {
   if (language === "BN") {
-    return new Intl.NumberFormat("bn-BD").format(RENT_DUE_DAY);
+    return new Intl.NumberFormat("bn-BD").format(day);
   }
-  return englishOrdinal(RENT_DUE_DAY);
+  return englishOrdinal(day);
 }
 
 // 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st
@@ -111,6 +120,11 @@ function englishOrdinal(day: number): string {
   if (day % 100 >= 11 && day % 100 <= 13) return `${day}th`;
   const suffixes: Record<number, string> = { 1: "st", 2: "nd", 3: "rd" };
   return `${day}${suffixes[day % 10] ?? "th"}`;
+}
+
+// One "name: amount" line per item
+export function itemLines(language: ReceiptLanguage, items: MessageItem[], messageMonth: string): string[] {
+  return items.map((item) => `${itemLabel(language, item, messageMonth)}: ${formatTaka(language, item.amount)}`);
 }
 
 // An item from another month than the message's month carries its own month,
@@ -121,28 +135,25 @@ export function itemLabel(language: ReceiptLanguage, item: MessageItem, messageM
 }
 
 // Rent, waste and wifi (and unpaid electricity bills when asked for) still unpaid for the month, with the total.
-// month is text like "2026-12". beforeDueDay says whether the 10th has not passed yet:
-// then the message asks to pay by the 10th, otherwise to pay soon.
+// month is text like "2026-12". payByDay is the month's last day to pay (like 8) while it has not passed:
+// then the message asks to pay by that day. Once it has passed it is null, and the message asks to pay soon.
 export function monthlyMessageText(
   language: ReceiptLanguage,
   tenant: MessageTenant,
   month: string,
   items: MessageItem[],
   total: number,
-  beforeDueDay: boolean,
+  payByDay: number | null,
 ): string {
   const words = WORDS[language];
-  const itemLines = items.map((item) => `${itemLabel(language, item, month)}: ${formatTaka(language, item.amount)}`);
-
   return [
-    ...opening(language, tenant, words.billHeading(formatMonth(language, month), tenant.flatCode)),
-    ...itemLines,
+    ...opening(language, tenant, monthAndFlat(language, month, tenant.flatCode)),
+    ...itemLines(language, items, month),
     DIVIDER,
     bold(`${words.total}: ${formatTaka(language, total)}`),
     "",
-    beforeDueDay ? words.payBy(dueDayText(language)) : words.paySoon,
-    words.thanks,
-    words.footer,
+    payByDay !== null ? words.payBy(dueDayText(language, payByDay)) : words.paySoon,
+    ...closing(language),
   ].join("\n");
 }
 
@@ -154,12 +165,13 @@ export function billMessageText(
   month: string,
   type: UtilityType,
   amount: number,
-  beforeDueDay: boolean,
+  payByDay: number | null,
 ): string {
-  return monthlyMessageText(language, tenant, month, [{ type, month, amount }], amount, beforeDueDay);
+  return monthlyMessageText(language, tenant, month, [{ type, month, amount }], amount, payByDay);
 }
 
 // After a rent payment: the amount and the receipt link. No "please pay" line, because it was paid.
+// Rent taken from the advance says so instead of "received".
 export function receiptMessageText(
   language: ReceiptLanguage,
   tenant: MessageTenant,
@@ -170,13 +182,11 @@ export function receiptMessageText(
   const label = payment.fromAdvance ? words.adjusted : words.received;
 
   return [
-    ...opening(language, tenant, words.rentHeading(formatMonth(language, month), tenant.flatCode)),
+    ...opening(language, tenant, monthAndFlat(language, month, tenant.flatCode)),
     bold(`${label}: ${formatTaka(language, payment.amount)}`),
-    DIVIDER,
+    "",
     words.receipt,
     payment.link,
-    "",
-    words.thanks,
-    words.footer,
+    ...closing(language),
   ].join("\n");
 }

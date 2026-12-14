@@ -10,10 +10,10 @@ const SETTINGS_ID = "main";
 const settingsSelect = {
   digestHour: true,
   snoozeOptions: true,
-  rentFirstDay: true,
-  rentReminderDay: true,
-  rentOverdueDay: true,
-  rentPhoneDay: true,
+  rentLastDay: true,
+  rentReminderDaysBefore: true,
+  rentOverdueDaysAfter: true,
+  rentPhoneDaysAfter: true,
   electricityTenantDaysBefore: true,
   electricityReminderDaysBefore: true,
 } as const;

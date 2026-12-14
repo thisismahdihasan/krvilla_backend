@@ -24,7 +24,7 @@ export async function findMonthMoney(tenancyId: string, month: Date) {
   const [charge, monthBills, electricityBills] = await Promise.all([
     prisma.rentCharge.findUnique({
       where: { tenancyId_month: { tenancyId, month } },
-      select: { amountDue: true, payments: amountAndVoided },
+      select: { amountDue: true, dueDate: true, payments: amountAndVoided },
     }),
     prisma.utilityBill.findMany({
       where: { tenancyId, month, type: { in: ["WIFI", "WASTE"] } },

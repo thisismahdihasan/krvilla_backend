@@ -1,10 +1,10 @@
 import type { MeterType, TenantMessageKind, UtilityType } from "../../generated/prisma/enums";
 import { dateOnlyFromDate, daysBetween, dayOfMonth } from "../../lib/date-only";
 import { addMonths } from "../reports/reports.rules";
-import { livedThereInMonth, RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
+import { livedThereInMonth } from "../rent-charges/rent-charges.rules";
 import { unpaidBill, unpaidRent } from "../tenant-messages/tenant-messages.rules";
 import type { MessageTarget } from "../telegram/telegram.codes";
-import { electricityStageOn, type ReminderSettings, rentStageOn, tenantDeadlineOf } from "./reminders.rules";
+import { electricityStageOn, type ReminderSettings, rentDaysOf, rentStageOn, tenantDeadlineOf } from "./reminders.rules";
 
 // What the daily Telegram message is about, worked out from plain data so it is easy to test.
 // The words are in reminders.digest-text.ts. Days are text like "2026-12-14", months like "2026-12".
@@ -25,6 +25,8 @@ export type DigestTenant = {
 export type DigestCharge = {
   tenancyId: string;
   month: string;
+  // The month's last day to pay, as its bill told the tenant, like "2026-12-08"
+  lastDay: string;
   amountDue: number;
   payments: { amount: number; voidedAt: Date | null }[];
 };
@@ -51,7 +53,14 @@ export type DigestData = {
   hasChargesThisMonth: boolean;
 };
 
-export type PendingMessage = { tenant: DigestTenant; target: MessageTarget; amount: number; month: string };
+// rentLastDay: for a rent message, the day of the month its bill said to pay by (like 8). null for electricity.
+export type PendingMessage = {
+  tenant: DigestTenant;
+  target: MessageTarget;
+  amount: number;
+  month: string;
+  rentLastDay: number | null;
+};
 export type PhoneCall = { tenant: DigestTenant; what: "RENT" | "ELECTRICITY"; month: string; amount: number };
 export type UnpaidRent = { tenant: DigestTenant; amount: number };
 export type PalliBidyutDue = { tenant: DigestTenant; billId: string; month: string; amount: number; lastDate: string };
@@ -124,17 +133,20 @@ export function buildDigest(
     const amount = unpaidRent(charge) + monthBills.reduce((total, bill) => total + unpaidBill(bill), 0);
     if (amount === 0) continue;
 
-    if (charge.month < thisMonth || day >= settings.rentPhoneDay) {
+    // The month's own days, counted from the last day its bill gave (a later change of the setting
+    // starts from the next month)
+    const days = rentDaysOf(dayOfMonth(charge.lastDay), settings);
+    if (charge.month < thisMonth || day >= days.phoneDay) {
       digest.phoneCalls.push({ tenant, what: "RENT", month: charge.month, amount });
       continue;
     }
-    if (day > RENT_DUE_DAY) {
+    if (day > days.lastDay) {
       digest.unpaidRent.push({ tenant, amount });
     }
-    const stage = rentStageOn(day, settings);
+    const stage = rentStageOn(day, days);
     if (stage && sentOn(tenant.id, stage, charge.month) === null) {
       const target = { kind: stage, tenancyId: tenant.id, month: charge.month };
-      digest.messages.push({ tenant, target, amount, month: charge.month });
+      digest.messages.push({ tenant, target, amount, month: charge.month, rentLastDay: days.lastDay });
     }
   }
 
@@ -161,7 +173,8 @@ export function buildDigest(
       if (stage === "PHONE") {
         digest.phoneCalls.push({ tenant, what: "ELECTRICITY", month: bill.month, amount: unpaid });
       } else if (stage) {
-        digest.messages.push({ tenant, target: { kind: stage, billId: bill.id }, amount: unpaid, month: bill.month });
+        const target = { kind: stage, billId: bill.id };
+        digest.messages.push({ tenant, target, amount: unpaid, month: bill.month, rentLastDay: null });
       }
     }
 

@@ -11,11 +11,11 @@ type MonthlyMessage = {
   whatsappLink: string;
 };
 
-// 4. Tenant messages before anyone pays: the 1st, 8th and 13th of the month wordings, Bangla and English.
+// 4. Tenant messages before anyone pays: the bill, the reminder and the overdue wordings, Bangla and English.
 // Only WhatsApp links are built. Nothing is sent to any tenant.
 // (The electricity message is tested with the electricity bill, the receipt message with the payments.)
 export async function testMonthlyMessages(state: TestState) {
-  startArea("4. Tenant messages (1st, 8th, 13th)");
+  startArea("4. Tenant messages (bill, reminder, overdue)");
   const texts = new Map<string, string>();
 
   for (const stage of ["FIRST", "REMINDER", "OVERDUE"]) {
@@ -33,8 +33,8 @@ export async function testMonthlyMessages(state: TestState) {
 
   await step("The three wordings are different", async () => {
     const first = need(texts.get("FIRST"), "the 1st message");
-    const reminder = need(texts.get("REMINDER"), "the 8th message");
-    const overdue = need(texts.get("OVERDUE"), "the 13th message");
+    const reminder = need(texts.get("REMINDER"), "the reminder message");
+    const overdue = need(texts.get("OVERDUE"), "the overdue message");
     check(first !== reminder && reminder !== overdue && first !== overdue, "Two stages have the same text");
   });
 
@@ -78,5 +78,5 @@ export function checkWhatsappLink(link: string) {
 }
 
 function stageName(stage: string) {
-  return stage === "FIRST" ? "1st-of-month" : stage === "REMINDER" ? "8th (reminder)" : "13th (overdue)";
+  return stage === "FIRST" ? "1st-of-month" : stage === "REMINDER" ? "reminder" : "overdue";
 }

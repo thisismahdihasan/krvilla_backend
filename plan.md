@@ -39,10 +39,10 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - A tenant added by mistake can be deleted by the SUPER_ADMIN only, and only while no money is linked: no rent payment (a voided one counts too), no advance, no utility bill. Their unpaid rent charges and documents (files in R2 too) are deleted with them. A main tenant's sublet tenants must be deleted first. The delete is written to the AuditLog.
 
 **Rent**
-- One rent charge per tenant per month, due by the 10th. After the 10th it shows as overdue.
+- One rent charge per tenant per month, due by the rent last day (default the 8th, see Tenant message schedule). After that day it shows as overdue. Each charge keeps the last day it was made with.
 - The admin creates a month's charges with a "Generate this month's rent" button: one charge for every active main tenant, at their current rent. Pressing it again only adds the tenants still missing, never a double charge. A sublet tenant gets no charge, because they pay the main tenant. From phase 6 this runs by itself on the 1st.
 - A tenant who moved in by that month and had not moved out before it started gets the full rent. For a mid-month move-in or move-out, the admin changes the amount with a reason.
-- Status is calculated: Paid (nothing left), Unpaid (nothing paid, not past the 10th), Partial (some paid, not past the 10th), Overdue (money left after the 10th).
+- Status is calculated: Paid (nothing left), Unpaid (nothing paid, not past the last day), Partial (some paid, not past the last day), Overdue (money left after the last day).
 - Partial payments are allowed. Each payment has its own receipt that shows: paid now, total paid, remaining.
 - Paying more than what is remaining is not allowed (checked on the server).
 - A bKash or Nagad transaction id (TrxID) is only a note the admin copies from their own bKash app or SMS. The website cannot check it. One transfer can pay several months, so the same TrxID can appear on different months, but not twice on the same month.
@@ -50,7 +50,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - A wrong payment is never deleted. The admin voids it with a reason: it stays in the month's history, no longer counts, and the void is logged. The same TrxID can then be entered again.
 
 **Advance**
-- A new tenant pays advance (usually one month's rent) plus the first month's rent by the 10th.
+- A new tenant pays advance (usually one month's rent) plus the first month's rent by the rent last day.
 - The admin records the advance (amount and day) for an active main tenant, one per tenant. A sublet tenant pays the main tenant, so no advance is recorded for them. A typing mistake can be fixed with a reason while the advance is still held.
 - Leaves with notice: the last month's rent is covered by the advance. The admin presses an "Adjust from advance" button for that month. It becomes one payment with its own receipt that says "Adjusted from advance", and it never pays more than what is left of the month.
 - If the advance is bigger than that, the rest is given back, and the refund amount and day are saved (advance 9,000, last rent 8,500: 500 back). Keeping part of it needs a note. If the advance is smaller, the tenant pays the rest as usual.
@@ -78,24 +78,31 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Tenant messages**
 - The admin page has a "Send on WhatsApp" button. It opens WhatsApp on the admin's phone with the tenant's number and the message already written; the admin taps Send. Nothing is sent by the server.
 - For Imo there is a "Copy message" button; the admin pastes it into Imo by hand.
-- Monthly message to each main tenant: the rent, waste and wifi still unpaid for that month, together with the total, because tenants skip the waste bill when it is asked for alone. Wifi only shows for a tenant who has a wifi bill. Paid items are left out. It asks to pay by the 10th, or to pay soon once the 10th has passed.
+- Monthly message to each main tenant: the rent, waste and wifi still unpaid for that month, together with the total, because tenants skip the waste bill when it is asked for alone. Wifi only shows for a tenant who has a wifi bill. Paid items are left out. It asks to pay by the month's last day (the 8th by default), or to pay soon once that day has passed.
 - Palli Bidyut's paper bill always comes the month after: December's bill arrives around 15-20 January and is entered as December. So electricity gets its own message once the admin enters the bill. The monthly message also has a "+ current bill" option that adds every electricity bill of the tenant that is still unpaid, whatever its month, each on its own line with its own month (November's and December's bill both, if both are unpaid), and counts them in the total. The "+" button only shows when there is one.
 - Receipt message after a rent payment: the amount and the receipt link (the receipt PDF for now, the receipt page once the website has it). Not for a voided payment.
-- Every message is laid out like a small bill: the house name in bold, a greeting (Bangla: "আসসালামু আলাইকুম, {name} ভাই।" for a man, "{name} আপু" for a woman, the name alone when no gender is saved; English: "Dear {name},"), the month and flat, the amounts, a divider line, the total in bold, the request to pay, "ধন্যবাদ।" and the house mobile number. WhatsApp shows `*text*` in bold. No bKash or Nagad number for now. The receipt message has the amount paid and the receipt link, and no request to pay.
+- Every message is laid out like a small bill: the house name in bold, a greeting (Bangla: "আসসালামু আলাইকুম, {name} ভাই।" for a man, "আসসালামু আলাইকুম, {name} আপু।" for a woman, only "আসসালামু আলাইকুম।" with no name when no gender is saved; English: always "Dear {name},"), the month and flat, the amounts, a divider line, the total in bold, the request to pay, "ধন্যবাদ।" and a last line with the house name and mobile number ("কে.আর ভিলা | 01880230924"). The wording comes from the owner's final text (Dec 2026); Bangla always says "বিলম্ব মাশুল" for a late fee. WhatsApp shows `*text*` in bold. No bKash or Nagad number for now. The receipt message has the amount paid and the receipt link, and no request to pay.
 - Messages use the tenant's language, and the other language can be chosen when sending. A new payment's receipt also starts in the tenant's language unless another is chosen. A receipt message uses the payment's receipt language.
 - The backend builds the message text and the `wa.me` link for each tenant, so the frontend only opens it. Phone `01XXXXXXXXX` becomes `8801XXXXXXXXX` in the link.
 
 **Tenant message schedule**
-- Rent (with waste and wifi): the bill on the 1st, a friendly reminder on the 8th ("2 days left"), an overdue message on the 13th (polite but firm). On the 15th the bot tells the owner to phone whoever has still not paid; no more messages after that. Paid tenants get nothing but their receipt. Each message has its own wording, in Bangla and English, with ভাই/আপু.
-- A message is offered from its day until the next one's day, so a day the owner misses is not lost. Nothing new is offered on the 11th and 12th.
+- Rent last day: the last day to pay rent each month. Default the 8th, any day from the 3rd to the 20th. Only the super admin can change it.
+- Every other rent day is counted from the last day: the bill on the 1st, a friendly reminder 2 days before the last day ("2 days left"), an overdue message 3 days after it (polite but firm), and 5 days after it the bot tells the owner to phone whoever has still not paid; no more messages after that. With the 8th that is the 1st, 6th, 11th and 13th. A tenant gets at most 3 rent messages. Paid tenants get nothing but their receipt. Each message has its own wording, in Bangla and English, with ভাই/আপু.
+- The three "days before / after" numbers are super admin settings too (default 2, 3, 5).
+- If the reminder would fall on the 1st or earlier (last day the 3rd), there is no reminder; the bill on the 1st already says the last day.
+- A change applies from the next month's bill. The month whose bill is already made keeps its old last day, because each rent charge stores its own due date, and the messages and reminders for that month read it from there.
+- A message is offered from its day until the next one's day, so a day the owner misses is not lost. Nothing new is offered between the last day and the overdue day.
 - Electricity: the paper bill comes by hand any day between the 15th and 25th, with Palli Bidyut's last date on it. The admin enters the amount and that date. The tenant's last day is Palli Bidyut's date minus 2 days, so the owner can pay Palli Bidyut in time and there is no late fee. The tenant only ever sees their own last day. The bill message goes out when the bill is entered, a reminder 2 days before the tenant's last day, and after that day the bot tells the owner to phone.
-- Both electricity numbers (days before Palli Bidyut's date, days before the reminder) and all the rent days are settings the admin can change.
-- The bot never sends anything to a tenant. It shows a WhatsApp button per tenant; the owner taps it, WhatsApp opens with the message written, and he taps Send. Then he presses "পাঠিয়েছি" so the bot stops offering it.
+- Both electricity numbers (days before Palli Bidyut's date, days before the reminder) are settings the admin can change. The rent days are super admin settings (above).
+- For now all of these are changed in Swagger. Later the website gets a settings page with a live preview line under the rent last day, for example "reminder 6th, overdue 11th, phone 13th, starts from January bill".
+- The bot never sends anything to a tenant. It shows a WhatsApp button per tenant; the owner taps it, WhatsApp opens with the message written, and he taps Send. Then he presses "মেসেজ পাঠালাম" so the bot stops offering it. Sent is not paid: a message is only built for what is still unpaid at that moment.
 
 **Owner's Telegram bot**
 - One daily message at the owner's hour (default 9 AM, Dhaka time), sorted in sections, and nothing at all when there is nothing to do. It only answers the owner's own Telegram account.
-- Sections: "Generate" not pressed this month (from the 1st); tenant messages due today (WhatsApp + "পাঠিয়েছি" buttons); tenants to phone; rent unpaid after the 10th; last month's electricity bill not entered yet (from the 15th, with an "আজ বিল আসেনি" button that hides it for the day); Palli Bidyut bills to pay before their last date (with "জমা দিয়েছি"); move-outs in the next 7 days; to-let sign for a move-out in the next 30 days (with "সাইন লাগিয়েছি").
-- Snooze buttons under the message (up to 3, settings; default "১ ঘণ্টা পর" and "বিকাল ৪টায়") send it again later the same day.
+- Each tenant who needs something shows once, in one block: flat and name, what is still unpaid (each amount once), the message to send today, a phone call, a move-out in the next 7 days, and the to-let sign for a move-out in the next 30 days. Tenants with nothing to do are left out.
+- After the tenant blocks, one house block: "Generate" not pressed this month (from the 1st); last month's electricity bill not entered yet (from the 15th); Palli Bidyut bills to pay before their last date (the owner pays them himself).
+- Buttons: "📲 {flat} মেসেজ পাঠান" (opens WhatsApp) and "✅ {flat} মেসেজ পাঠালাম"; when one tenant has a rent and an electricity message the same day, the names say "ভাড়ার" / "বিদ্যুতের"; "🪧 {flat} To-Let লাগালাম"; "⚡ আজ বিল আসেনি" (hides the electricity entry for the day); "✅ {flat} বিদ্যুৎ বিল দিলাম".
+- Snooze buttons under the message (up to 3, settings; default "⏰ ১ ঘণ্টা পর মনে করাও" and "⏰ বিকাল ৪টায় মনে করাও") send it again later the same day.
 - A short summary of the month just ended on the 1st (rent, waste and wifi due and collected; electricity is left out because its bill has not come yet).
 - /today sends the message again, any time.
 - The hourly call is safe to repeat: the bot remembers what it sent today, so nothing goes twice, and a missed hour is caught by the next one.
@@ -174,7 +181,8 @@ The website and the receipt use the same colors, so they look like one brand. Th
 **Phase 6 — Reminders and tenant messages**
 - [x] Telegram bot (owner's reminders only, webhook) and hourly GitHub Actions call
 - [x] Daily message with buttons, snooze, /today and the monthly summary; settings editable in Swagger
-- [x] Tenant message schedule (1st, 8th, 13th, phone on the 15th) with its own wordings
+- [x] Tenant message schedule with its own wordings, counted from the rent last day (super admin setting, default the 8th)
+- [ ] Settings page on the website with a live preview of the rent days (comes with the frontend)
 - [x] Electricity: Palli Bidyut's last date, the tenant's last day, the reminder and "জমা দিয়েছি"
 - [x] To-let sign reminder and move-out reminder
 - [x] Unpaid rent reminder to the owner on Telegram

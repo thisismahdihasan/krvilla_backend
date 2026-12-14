@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { beforeDueDay, monthlyItems, totalOf, unpaidBill, unpaidRent } from "./tenant-messages.rules";
+import { monthlyItems, payByDayOf, totalOf, unpaidBill, unpaidRent } from "./tenant-messages.rules";
 
 const voided = new Date("2026-12-05T10:00:00.000Z");
 
@@ -93,14 +93,14 @@ describe("totalOf", () => {
   });
 });
 
-describe("beforeDueDay", () => {
-  it("is true up to and on the 10th", () => {
-    assert.equal(beforeDueDay("2026-12-01"), true);
-    assert.equal(beforeDueDay("2026-12-10"), true);
+describe("payByDayOf", () => {
+  it("gives the last day up to and on that day", () => {
+    assert.equal(payByDayOf("2026-12-01", "2026-12-08"), 8);
+    assert.equal(payByDayOf("2026-12-08", "2026-12-08"), 8);
   });
 
-  it("is false after the 10th", () => {
-    assert.equal(beforeDueDay("2026-12-11"), false);
-    assert.equal(beforeDueDay("2027-01-18"), false);
+  it("gives nothing once the last day has passed, also in a later month", () => {
+    assert.equal(payByDayOf("2026-12-09", "2026-12-08"), null);
+    assert.equal(payByDayOf("2027-01-03", "2026-12-08"), null);
   });
 });

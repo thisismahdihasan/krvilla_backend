@@ -2,7 +2,7 @@ import { AppError } from "../../lib/app-error";
 import { addDays } from "../../lib/date-only";
 import { type InlineButton, ownerChatId, sendMessage } from "../../lib/telegram";
 import { isDigestEmpty } from "../reminders/reminders.digest";
-import type { DigestButton } from "../reminders/reminders.digest-text";
+import type { DigestButton } from "../reminders/reminders.digest-buttons";
 import type { DigestMessage } from "../reminders/reminders.digest.service";
 import { encodeButton } from "./telegram.codes";
 import { whatsappRedirectUrl } from "./telegram.links";

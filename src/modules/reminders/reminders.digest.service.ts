@@ -3,7 +3,8 @@ import { todayInDhaka } from "../../lib/dhaka-time";
 import { monthOf, monthStart } from "../rent-charges/rent-charges.rules";
 import { findDigestRows } from "./reminders.data.repository";
 import { buildDigest, type Digest, type DigestData, digestStartMonth } from "./reminders.digest";
-import { digestButtons, digestText } from "./reminders.digest-text";
+import { digestButtons } from "./reminders.digest-buttons";
+import { digestText } from "./reminders.digest-text";
 import { findOrCreateBotState } from "./reminders.repository";
 import type { ReminderSettings } from "./reminders.rules";
 import { getReminderSettings } from "./reminders.settings.service";
@@ -27,7 +28,11 @@ export async function loadDigestData(today: string): Promise<DigestData> {
       toLetPosted: row.toLetPosted,
       electricityBillId: row.flat.electricityBillId,
     })),
-    charges: rows.charges.map((row) => ({ ...row, month: monthOf(row.month) })),
+    charges: rows.charges.map(({ dueDate, ...row }) => ({
+      ...row,
+      month: monthOf(row.month),
+      lastDay: dateOnlyFromDate(dueDate),
+    })),
     bills: rows.bills.map((row) => ({
       ...row,
       month: monthOf(row.month),

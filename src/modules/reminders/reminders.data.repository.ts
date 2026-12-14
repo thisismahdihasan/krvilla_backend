@@ -23,7 +23,13 @@ export async function findDigestRows(fromMonth: Date, thisMonth: Date) {
     }),
     prisma.rentCharge.findMany({
       where: { month: { gte: fromMonth }, tenancy: { mainTenancyId: null } },
-      select: { tenancyId: true, month: true, amountDue: true, payments: { select: { amount: true, voidedAt: true } } },
+      select: {
+        tenancyId: true,
+        month: true,
+        amountDue: true,
+        dueDate: true,
+        payments: { select: { amount: true, voidedAt: true } },
+      },
     }),
     prisma.utilityBill.findMany({
       where: { month: { gte: fromMonth } },

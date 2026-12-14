@@ -23,6 +23,6 @@ export async function sendDigestNow(apiOrigin: string) {
 export async function sendTodayToOwner(apiOrigin: string) {
   const sent = await sendDigestToOwner(await buildTodaysDigest(), apiOrigin);
   if (!sent) {
-    await sendMessage(requireOwnerChat(), "আজ কিছু বাকি নেই ✅");
+    await sendMessage(requireOwnerChat(), "আজকের সব কাজ শেষ। আপাতত আর কিছু করতে হবে না। ✅");
   }
 }

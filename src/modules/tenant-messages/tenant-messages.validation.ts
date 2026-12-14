@@ -17,8 +17,8 @@ export const monthlyMessageQuerySchema = z.object({
   stage: z.enum(["FIRST", "REMINDER", "OVERDUE"]).optional().meta({
     description:
       "FIRST (default): the month's bill, sent on the 1st. REMINDER: \"একটু মনে করিয়ে দিচ্ছি\" with the days left " +
-      "until the 10th, sent on the 8th. OVERDUE: \"the time has passed\", polite but firm, sent on the 13th. " +
-      "The days are reminder settings.",
+      "until the month's last day to pay (8 at first), sent 2 days before it. OVERDUE: \"the time has passed\", " +
+      "polite but firm, sent 3 days after it. The days are reminder settings.",
   }),
 });
 
@@ -61,16 +61,18 @@ const sendableSchema = {
     example: [
       "*K.R Villa*",
       "Dear Karim,",
-      "December 2026 bill, Flat 2A:",
+      "",
+      "December 2026 | Flat 2A",
       "",
       "Rent: Tk 8,500",
-      "Waste bill: Tk 100",
+      "Waste collection: Tk 100",
       "━━━━━━━━━━",
       "*Total: Tk 8,600*",
       "",
-      "Please pay by the 10th.",
+      "Please make the payment by the 8th.",
+      "",
       "Thank you.",
-      "K.R Villa, Mobile: 01880230924",
+      "K.R Villa | 01880230924",
     ].join("\n"),
   }),
   whatsappLink: z.string().meta({

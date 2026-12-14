@@ -1,13 +1,15 @@
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
-import { dateOnlyFromDate } from "../../lib/date-only";
+import { dateFromDateOnly, dateOnlyFromDate } from "../../lib/date-only";
 import { thisMonthInDhaka, todayInDhaka } from "../../lib/dhaka-time";
 import { isUniqueViolation } from "../../lib/prisma-errors";
+import { getReminderSettings } from "../reminders/reminders.settings.service";
 import { generateFixedFeeBills } from "../utility-bills/utility-bills.service";
 import {
   changeAmountWithAudit,
   createChargesWithAudit,
   findChargeDetail,
   findChargedTenancyIds,
+  findMonthDueDate,
   findTenanciesThatPayRent,
   listCharges,
 } from "./rent-charges.repository";
@@ -38,6 +40,7 @@ export async function generateMonthCharges(actorId: string, body: GenerateCharge
   const tenancies = await findTenanciesThatPayRent();
   const alreadyCharged = await findChargedTenancyIds(monthStart(month));
   const toCharge = pickTenanciesToCharge(tenancies, month, alreadyCharged);
+  const dueDate = dateFromDateOnly(await rentLastDayOf(month));
 
   try {
     await createChargesWithAudit(
@@ -45,7 +48,7 @@ export async function generateMonthCharges(actorId: string, body: GenerateCharge
       toCharge.map((tenancy) => ({
         tenancyId: tenancy.id,
         month: monthStart(month),
-        dueDate: dueDateOf(month),
+        dueDate,
         amountDue: tenancy.rentAmount,
       })),
     );
@@ -65,6 +68,16 @@ export async function generateMonthCharges(actorId: string, body: GenerateCharge
     billsCreatedCount: bills.createdCount,
     bills: bills.bills,
   };
+}
+
+// A month's last day to pay, like "2026-12-08". Once a month's rent is made, it keeps the last day its
+// bill told the tenants, even if the setting changes later (a tenant added mid-month gets the same day).
+// A month with no rent yet takes today's setting, so a change starts from the next month's bill.
+export async function rentLastDayOf(month: string): Promise<string> {
+  const given = await findMonthDueDate(monthStart(month));
+  if (given) return dateOnlyFromDate(given);
+  const { rentLastDay } = await getReminderSettings();
+  return dateOnlyFromDate(dueDateOf(month, rentLastDay));
 }
 
 export async function getCharges(query: ListChargesQuery) {

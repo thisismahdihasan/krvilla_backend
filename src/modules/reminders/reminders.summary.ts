@@ -50,19 +50,27 @@ export function buildMonthSummary(
   };
 }
 
+// B29: the month's totals, then who still owes, most first
 export function monthSummaryText(summary: MonthSummary): string {
   const taka = (amount: number) => formatTaka("BN", amount);
   const lines = [
-    `<b>📊 ${formatMonth("BN", summary.month)} এর হিসাব</b>`,
+    "<b>📊 কে.আর ভিলা | মাসের হিসাব</b>",
+    formatMonth("BN", summary.month),
     "",
-    `ভাড়া: আদায় ${taka(summary.rent.collected)} / মোট ${taka(summary.rent.due)}`,
-    `বিল (ময়লা, ওয়াইফাই): আদায় ${taka(summary.bills.collected)} / মোট ${taka(summary.bills.due)}`,
+    "<b>বাসা ভাড়া</b>",
+    `মোট পাওনা: ${taka(summary.rent.due)}`,
+    `আদায় হয়েছে: ${taka(summary.rent.collected)}`,
+    "",
+    "<b>ময়লা ও ওয়াইফাই বিল</b>",
+    `মোট পাওনা: ${taka(summary.bills.due)}`,
+    `আদায় হয়েছে: ${taka(summary.bills.collected)}`,
+    "",
   ];
   if (summary.owing.length === 0) {
-    lines.push("", "সবাই পরিশোধ করেছেন ✅");
+    lines.push("সবার ভাড়া ও মাসিক বিল আদায় হয়েছে। কোনো বকেয়া নেই। ✅");
   } else {
-    lines.push("", `<b>এখনো বাকি (${banglaNumber(summary.owing.length)} জন)</b>`);
-    lines.push(...summary.owing.map((row) => `• ${row.tenant.flatCode} ${escapeHtml(row.tenant.name)}: ${taka(row.amount)}`));
+    lines.push(`<b>💰 এখনো বাকি (${banglaNumber(summary.owing.length)} জন)</b>`);
+    lines.push(...summary.owing.map((row) => `• ${row.tenant.flatCode} — ${escapeHtml(row.tenant.name)}: ${taka(row.amount)}`));
   }
   return lines.join("\n");
 }
