@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { UnauthorizedError } from "../../lib/app-error";
-import { readUserIdFromToken } from "../../lib/jwt";
+import { readLoginToken } from "../../lib/jwt";
 import { LOGIN_COOKIE_NAME } from "../../middleware/require-auth";
 import { getUserForRequest } from "../auth/auth.service";
 
@@ -17,8 +17,10 @@ export async function requireAdminPage(req: Request, res: Response, next: NextFu
 async function isLoggedInAdmin(token: unknown): Promise<boolean> {
   if (typeof token !== "string") return false;
   try {
-    // Only approved SUPER_ADMIN and ADMIN users get through getUserForRequest
-    await getUserForRequest(readUserIdFromToken(token));
+    // Only approved SUPER_ADMIN and ADMIN users get through getUserForRequest.
+    // A user who must still change their password gets in too, because they change it here.
+    const { userId, tokenVersion } = readLoginToken(token);
+    await getUserForRequest(userId, tokenVersion);
     return true;
   } catch (error) {
     if (error instanceof UnauthorizedError) return false;

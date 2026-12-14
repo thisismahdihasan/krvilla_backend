@@ -16,6 +16,7 @@
     "test": "tsx --test \"src/**/*.test.ts\"",
     "create-super-admin": "tsx src/scripts/create-super-admin.ts",
     "reset-database": "tsx src/scripts/reset-database.ts",
+    "reset-super-admin-password": "tsx src/scripts/reset-super-admin-password.ts",
     "full-test": "tsx src/scripts/full-test/run-full-test.ts",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate"
