@@ -30,7 +30,8 @@ export function registerTenantMessagesDocs(registry: OpenAPIRegistry) {
       "Paid items are left out; wifi only shows when the tenant has a wifi bill. withElectricity=true adds every unpaid " +
       "electricity bill of the tenant, each with its own month (the paper bill comes a month late, so December's bill " +
       "is entered in January as December). Laid out like a small bill: bold header, greeting, a divider and the total in bold. " +
-      "Asks to pay by the 10th, or to pay soon once the 10th has passed. " +
+      "Asks to pay by the 10th, or to pay soon once the 10th has passed. stage=REMINDER and stage=OVERDUE give the " +
+      "8th and 13th messages instead (the Telegram bot offers each one on its day). " +
       `${nothingIsSent} In the tenant's language unless lang is given. 409 when nothing is left to pay or the month was not generated yet.`,
     request: { query: monthlyMessageQuerySchema },
     responses: {
@@ -45,7 +46,9 @@ export function registerTenantMessagesDocs(registry: OpenAPIRegistry) {
     path: "/api/v1/messages/bills/{id}",
     summary:
       "A message for one unpaid utility bill, mostly the electricity bill once the paper bill arrives. " +
-      "Same layout as the monthly message, with the bill as its only line. " +
+      "Same layout as the monthly message, with the bill as its only line. An electricity bill with Palli Bidyut's " +
+      "last date asks to pay by the tenant's last day (never shows Palli Bidyut's date); stage=REMINDER gives the " +
+      "reminder sent a few days before that day. " +
       `${nothingIsSent} In the tenant's language unless lang is given. 409 when the bill is paid or 0 taka.`,
     request: { params: billMessageParamsSchema, query: billMessageQuerySchema },
     responses: {

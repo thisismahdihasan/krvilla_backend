@@ -6,9 +6,11 @@ import { registerBuildingDocs } from "../building/building.docs";
 import { registerDocumentsDocs } from "../documents/documents.docs";
 import { registerHealthDocs } from "../health/health.docs";
 import { registerReceiptsDocs } from "../receipts/receipts.docs";
+import { registerRemindersDocs } from "../reminders/reminders.docs";
 import { registerReportsDocs } from "../reports/reports.docs";
 import { registerRentChargesDocs } from "../rent-charges/rent-charges.docs";
 import { registerRentPaymentsDocs } from "../rent-payments/rent-payments.docs";
+import { registerTelegramDocs } from "../telegram/telegram.docs";
 import { registerTenanciesDocs } from "../tenancies/tenancies.docs";
 import { registerTenantMessagesDocs } from "../tenant-messages/tenant-messages.docs";
 import { registerUtilityBillsDocs } from "../utility-bills/utility-bills.docs";
@@ -32,6 +34,8 @@ export function buildOpenApiDocument() {
   registerReceiptsDocs(registry);
   registerReportsDocs(registry);
   registerTenantMessagesDocs(registry);
+  registerRemindersDocs(registry);
+  registerTelegramDocs(registry);
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",

@@ -7,7 +7,7 @@ import { errorHandler } from "./middleware/error-handler";
 import { notFound } from "./middleware/not-found";
 import { requireTrustedOrigin } from "./middleware/require-trusted-origin";
 import { docsRouter } from "./modules/docs/docs.route";
-import { apiRouter } from "./routes";
+import { apiRouter, machineRouter } from "./routes";
 
 export const app = express();
 
@@ -21,6 +21,8 @@ app.use(express.json());
 app.use(cookieParser());
 
 // Every API endpoint lives under /api/v1. The version changes only when an endpoint breaks old clients.
+// The machine endpoints (/api/v1/hooks) come first: they check their own secret instead of the Origin header.
+app.use("/api/v1", machineRouter);
 app.use("/api/v1", requireTrustedOrigin, apiRouter);
 
 // The API docs, for logged-in admins only (in production too)

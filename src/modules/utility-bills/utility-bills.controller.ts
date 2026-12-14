@@ -1,12 +1,13 @@
 import type { Request, Response } from "express";
 import { getCurrentUser } from "../../middleware/require-auth";
 import { payBill, voidBillPayment } from "./utility-bills.payment.service";
-import { changeBillAmount, enterElectricityBill, getBill, getBills } from "./utility-bills.service";
+import { changeBillAmount, enterElectricityBill, getBill, getBills, updatePalliBidyut } from "./utility-bills.service";
 import {
   billIdParamsSchema,
   changeBillAmountBodySchema,
   enterElectricityBodySchema,
   listBillsQuerySchema,
+  palliBidyutBodySchema,
   payBillBodySchema,
   voidBillPaymentBodySchema,
 } from "./utility-bills.validation";
@@ -38,4 +39,9 @@ export async function postBillPayment(req: Request, res: Response) {
 export async function postVoidBillPayment(req: Request, res: Response) {
   const { id } = billIdParamsSchema.parse(req.params);
   res.json(await voidBillPayment(getCurrentUser(res).id, id, voidBillPaymentBodySchema.parse(req.body)));
+}
+
+export async function patchPalliBidyut(req: Request, res: Response) {
+  const { id } = billIdParamsSchema.parse(req.params);
+  res.json(await updatePalliBidyut(getCurrentUser(res).id, id, palliBidyutBodySchema.parse(req.body)));
 }

@@ -1,6 +1,6 @@
 import type { MeterType } from "../../generated/prisma/enums";
 import { BadRequestError, ConflictError } from "../../lib/app-error";
-import { livedThereInMonth } from "../rent-charges/rent-charges.rules";
+import { livedThereInMonth, nextMonth } from "../rent-charges/rent-charges.rules";
 
 // Utility bill rules, kept free of the database so they are easy to test.
 // Months are text like "2026-12".
@@ -105,5 +105,25 @@ export function assertCanChangeAmount(bill: BillState, newAmount: number) {
   }
   if (bill.amount === newAmount) {
     throw new BadRequestError(`The amount is already ${newAmount} taka`);
+  }
+}
+
+// The paper bill for a month comes the next month, with Palli Bidyut's last day a couple of weeks later.
+// A last day outside the 3 months after the bill's month is surely a typing mistake.
+// month is like "2026-11", lastDate like "2027-01-05".
+export function assertPalliBidyutLastDate(month: string, lastDate: string) {
+  const firstAllowed = `${nextMonth(month)}-01`;
+  const firstTooLate = `${nextMonth(nextMonth(nextMonth(nextMonth(month))))}-01`;
+  if (lastDate < firstAllowed || lastDate >= firstTooLate) {
+    throw new BadRequestError(
+      `Palli Bidyut's last date ${lastDate} does not fit a bill for ${month}. It must be in the 3 months after it.`,
+    );
+  }
+}
+
+// Only an electricity bill comes from Palli Bidyut
+export function assertIsElectricity(type: string) {
+  if (type !== "ELECTRICITY") {
+    throw new BadRequestError("Only an electricity bill has a Palli Bidyut last date");
   }
 }

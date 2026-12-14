@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { changeBillAmountBodySchema, enterElectricityBodySchema, payBillBodySchema } from "./utility-bills.validation";
+import {
+  changeBillAmountBodySchema,
+  enterElectricityBodySchema,
+  palliBidyutBodySchema,
+  payBillBodySchema,
+} from "./utility-bills.validation";
 
 function errorFields(result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
   return result.error?.issues.map((issue) => issue.path.join(".")) ?? [];
@@ -29,9 +34,25 @@ describe("payBillBodySchema", () => {
 
 describe("enterElectricityBodySchema", () => {
   it("needs an amount of at least 1 taka", () => {
-    const bill = { tenancyId: "t1", month: "2026-11", amount: 1350 };
+    const bill = { tenancyId: "t1", month: "2026-11", amount: 1350, palliBidyutLastDate: "2027-01-05" };
     assert.equal(enterElectricityBodySchema.safeParse(bill).success, true);
     assert.deepEqual(errorFields(enterElectricityBodySchema.safeParse({ ...bill, amount: 0 })), ["amount"]);
+  });
+
+  it("needs Palli Bidyut's last date from the paper bill", () => {
+    const bill = { tenancyId: "t1", month: "2026-11", amount: 1350 };
+    assert.deepEqual(errorFields(enterElectricityBodySchema.safeParse(bill)), ["palliBidyutLastDate"]);
+  });
+});
+
+describe("palliBidyutBodySchema", () => {
+  it("accepts a paid day, or null to take a wrong mark back", () => {
+    assert.equal(palliBidyutBodySchema.safeParse({ paidOn: "2027-01-03" }).success, true);
+    assert.equal(palliBidyutBodySchema.safeParse({ paidOn: null }).success, true);
+  });
+
+  it("refuses an empty change", () => {
+    assert.equal(palliBidyutBodySchema.safeParse({}).success, false);
   });
 });
 

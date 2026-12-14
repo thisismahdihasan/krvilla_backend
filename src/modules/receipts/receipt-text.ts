@@ -110,3 +110,10 @@ export function formatMonth(language: ReceiptLanguage, month: string): string {
 export function formatMomentDay(language: ReceiptLanguage, moment: Date): string {
   return dayFormatter(language, "Asia/Dhaka").format(moment);
 }
+
+// A day without its year, for messages. BN: "১০ ডিসেম্বর", EN: "10 December"
+export function formatDayMonth(language: ReceiptLanguage, day: string): string {
+  return new Intl.DateTimeFormat(DATE_LOCALE[language], { day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00.000Z`),
+  );
+}

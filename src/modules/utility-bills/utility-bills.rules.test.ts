@@ -5,6 +5,7 @@ import { dateFromDateOnly } from "../../lib/date-only";
 import {
   assertCanChangeAmount,
   assertCanEnterElectricity,
+  assertPalliBidyutLastDate,
   assertCanPay,
   billKey,
   billStatus,
@@ -123,5 +124,18 @@ describe("assertCanChangeAmount", () => {
   it("refuses a paid bill and the same amount", () => {
     assert.throws(() => assertCanChangeAmount({ amount: 1200, isPaid: true }, 1350), ConflictError);
     assert.throws(() => assertCanChangeAmount({ amount: 1200, isPaid: false }, 1200), BadRequestError);
+  });
+});
+
+describe("assertPalliBidyutLastDate", () => {
+  it("accepts a last day in the 3 months after the bill's month", () => {
+    assert.doesNotThrow(() => assertPalliBidyutLastDate("2026-11", "2026-12-01"));
+    assert.doesNotThrow(() => assertPalliBidyutLastDate("2026-11", "2027-01-05"));
+    assert.doesNotThrow(() => assertPalliBidyutLastDate("2026-11", "2027-02-28"));
+  });
+
+  it("refuses a day inside the bill's own month, or much later (a typing mistake)", () => {
+    assert.throws(() => assertPalliBidyutLastDate("2026-11", "2026-11-30"), BadRequestError);
+    assert.throws(() => assertPalliBidyutLastDate("2026-11", "2027-03-01"), BadRequestError);
   });
 });

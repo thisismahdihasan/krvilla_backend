@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client";
 import type { UtilityType } from "../../generated/prisma/enums";
+import { dateFromDateOnly } from "../../lib/date-only";
 import { prisma } from "../../lib/prisma";
 
 const adminSelect = { id: true, name: true } as const;
@@ -24,13 +25,22 @@ const billSelect = {
   month: true,
   amount: true,
   note: true,
+  palliBidyutLastDate: true,
+  paidToPalliBidyutOn: true,
   tenancy: {
     select: { id: true, nameEn: true, nameBn: true, flat: { select: { code: true, electricityBillId: true } } },
   },
   payments: { select: billPaymentSelect, orderBy: { createdAt: "asc" } },
 } as const;
 
-export type NewBill = { tenancyId: string; type: UtilityType; month: Date; amount: number };
+export type NewBill = {
+  tenancyId: string;
+  type: UtilityType;
+  month: Date;
+  amount: number;
+  // Electricity only
+  palliBidyutLastDate?: Date;
+};
 
 export function listBills(filter: { month?: Date; tenancyId?: string; type?: UtilityType }) {
   return prisma.utilityBill.findMany({
@@ -137,5 +147,43 @@ export function changeBillAmountWithAudit(
       select: { id: true },
     });
     return true;
+  });
+}
+
+export function findBillForPalliBidyut(id: string) {
+  return prisma.utilityBill.findUnique({
+    where: { id },
+    select: { id: true, type: true, month: true, palliBidyutLastDate: true, paidToPalliBidyutOn: true },
+  });
+}
+
+// The Palli Bidyut last date or the day we paid Palli Bidyut, with the old and new values in the audit log.
+// Days are text like "2027-01-05". actorId is empty when the owner pressed "জমা দিয়েছি" in Telegram
+// (there is no admin login there).
+export type PalliBidyutDays = { lastDate?: string; paidOn?: string | null };
+
+export function updatePalliBidyutWithAudit(
+  actorId: string | null,
+  billId: string,
+  change: PalliBidyutDays,
+  before: { lastDate: string | null; paidOn: string | null },
+) {
+  const data = {
+    palliBidyutLastDate: change.lastDate === undefined ? undefined : dateFromDateOnly(change.lastDate),
+    paidToPalliBidyutOn:
+      change.paidOn === undefined ? undefined : change.paidOn === null ? null : dateFromDateOnly(change.paidOn),
+  };
+  return prisma.$transaction(async (tx) => {
+    await tx.utilityBill.update({ where: { id: billId }, data, select: { id: true } });
+    await tx.auditLog.create({
+      data: {
+        actorId,
+        entity: "UTILITY_BILL",
+        entityId: billId,
+        action: "UPDATED",
+        details: { palliBidyut: { before, after: change }, from: actorId ? "admin" : "telegram" },
+      },
+      select: { id: true },
+    });
   });
 }

@@ -1,16 +1,25 @@
 import type { Gender, ReceiptLanguage } from "../../generated/prisma/enums";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
+import { dateOnlyFromDate } from "../../lib/date-only";
 import { thisMonthInDhaka, todayInDhaka } from "../../lib/dhaka-time";
 import { whatsappLink } from "../../lib/whatsapp";
-import { monthOf, monthStart } from "../rent-charges/rent-charges.rules";
+import { tenantDeadlineOf } from "../reminders/reminders.rules";
+import { getReminderSettings } from "../reminders/reminders.settings.service";
+import { dueDateOf, monthOf, monthStart } from "../rent-charges/rent-charges.rules";
 import {
   findBillForMessage,
   findMonthMoney,
   findPaymentForMessage,
   findTenancyForMessage,
 } from "./tenant-messages.repository";
-import { beforeDueDay, monthlyItems, totalOf, unpaidBill } from "./tenant-messages.rules";
-import { billMessageText, monthlyMessageText, receiptMessageText } from "./tenant-messages.text";
+import { beforeDueDay, type MessageItem, monthlyItems, totalOf, unpaidBill } from "./tenant-messages.rules";
+import {
+  electricityNewText,
+  electricityReminderText,
+  rentOverdueText,
+  rentReminderText,
+} from "./tenant-messages.stage-text";
+import { billMessageText, type MessageTenant, monthlyMessageText, receiptMessageText } from "./tenant-messages.text";
 import type { BillMessageQuery, MonthlyMessageQuery, ReceiptMessageQuery } from "./tenant-messages.validation";
 
 // Messages for tenants: the backend writes the text and the WhatsApp link, the admin taps Send.
@@ -58,12 +67,14 @@ export async function getMonthlyMessage(query: MonthlyMessageQuery) {
     );
   }
 
+  const stage = query.stage ?? "FIRST";
   const total = totalOf(items);
-  const text = monthlyMessageText(language, tenantOf(tenancy), month, items, total, beforeDueDay(todayInDhaka()));
+  const text = monthlyText(stage, language, tenantOf(tenancy), month, items, total);
 
   return {
     tenancy: summaryOf(tenancy),
     month,
+    stage,
     items,
     total,
     electricity: { available: electricityAvailable, included: items.some((item) => item.type === "ELECTRICITY") },
@@ -83,16 +94,31 @@ export async function getBillMessage(billId: string, query: BillMessageQuery) {
     throw new ConflictError("This bill is already paid or set to 0 taka, so there is nothing to ask for");
   }
   const language = query.lang ?? bill.tenancy.language;
+  const stage = query.stage ?? "NEW";
+  if (stage === "REMINDER" && bill.type !== "ELECTRICITY") {
+    throw new BadRequestError("Only an electricity bill has a reminder message");
+  }
 
   const month = monthOf(bill.month);
-  const text = billMessageText(
-    language,
-    tenantOf(bill.tenancy),
-    month,
-    bill.type,
-    bill.amount,
-    beforeDueDay(todayInDhaka()),
-  );
+  const today = todayInDhaka();
+  const tenant = tenantOf(bill.tenancy);
+  // The tenant's last day, from Palli Bidyut's last date on the paper bill
+  const { electricityTenantDaysBefore } = await getReminderSettings();
+  const tenantDeadline = bill.palliBidyutLastDate
+    ? tenantDeadlineOf(dateOnlyFromDate(bill.palliBidyutLastDate), electricityTenantDaysBefore)
+    : null;
+
+  let text: string;
+  if (tenantDeadline === null) {
+    if (stage === "REMINDER") {
+      throw new ConflictError("This bill has no Palli Bidyut last date, so there is no last day to remind about");
+    }
+    text = billMessageText(language, tenant, month, bill.type, bill.amount, beforeDueDay(today));
+  } else if (stage === "REMINDER") {
+    text = electricityReminderText(language, tenant, month, bill.amount, tenantDeadline, today);
+  } else {
+    text = electricityNewText(language, tenant, month, bill.amount, tenantDeadline, today);
+  }
 
   return {
     tenancy: summaryOf(bill.tenancy),
@@ -100,6 +126,8 @@ export async function getBillMessage(billId: string, query: BillMessageQuery) {
     type: bill.type,
     month,
     amount: bill.amount,
+    stage,
+    tenantDeadline,
     language,
     text,
     whatsappLink: whatsappLink(bill.tenancy.phone, text),
@@ -139,7 +167,23 @@ export async function getReceiptMessage(paymentId: string, query: ReceiptMessage
   };
 }
 
-function tenantOf(row: TenantRow) {
+// The first message of the month, the reminder before the 10th, or "the time has passed" after it
+function monthlyText(
+  stage: "FIRST" | "REMINDER" | "OVERDUE",
+  language: ReceiptLanguage,
+  tenant: MessageTenant,
+  month: string,
+  items: MessageItem[],
+  total: number,
+): string {
+  const today = todayInDhaka();
+  const lastDay = dateOnlyFromDate(dueDateOf(month));
+  if (stage === "REMINDER") return rentReminderText(language, tenant, month, items, total, lastDay, today);
+  if (stage === "OVERDUE") return rentOverdueText(language, tenant, month, items, total, lastDay);
+  return monthlyMessageText(language, tenant, month, items, total, beforeDueDay(today));
+}
+
+function tenantOf(row: TenantRow): MessageTenant {
   return { nameEn: row.nameEn, nameBn: row.nameBn, gender: row.gender, flatCode: row.flat.code };
 }
 

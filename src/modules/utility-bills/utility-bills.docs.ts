@@ -8,6 +8,7 @@ import {
   changeBillAmountBodySchema,
   enterElectricityBodySchema,
   listBillsQuerySchema,
+  palliBidyutBodySchema,
   payBillBodySchema,
   voidBillPaymentBodySchema,
 } from "./utility-bills.validation";
@@ -36,7 +37,8 @@ export function registerUtilityBillsDocs(registry: OpenAPIRegistry) {
     method: "post",
     path: "/api/v1/utility-bills/electricity",
     summary:
-      "Enter a month's postpaid electricity bill for a main tenant, with the amount from the paper bill or bKash. " +
+      "Enter a month's postpaid electricity bill for a main tenant, with the amount and Palli Bidyut's last date " +
+      "from the paper bill. The tenant's last day (a few days earlier, see /reminders/settings) is in palliBidyut. " +
       "One per tenant and month. Refused for a prepaid meter, a sublet tenant, a future month, " +
       "or a month the tenant did not live here. A tenant who has left can still get their last month's bill.",
     request: { body: { content: json(enterElectricityBodySchema) } },
@@ -69,6 +71,21 @@ export function registerUtilityBillsDocs(registry: OpenAPIRegistry) {
     responses: {
       200: { description: "The updated bill", content: json(billDetailSchema) },
       ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "patch",
+    path: "/api/v1/utility-bills/{id}/palli-bidyut",
+    summary:
+      "Electricity only. Fix Palli Bidyut's last date typed from the paper bill, or set the day we paid " +
+      "Palli Bidyut ourselves (the same as \"জমা দিয়েছি\" in Telegram, which stops the bot's reminder). " +
+      "paidOn null takes a wrong mark back. Written to the audit log.",
+    request: { params: billIdParamsSchema, body: { content: json(palliBidyutBodySchema) } },
+    responses: {
+      200: { description: "The updated bill", content: json(billDetailSchema) },
+      ...errorResponses(400, 401, 403, 404),
     },
   });
 

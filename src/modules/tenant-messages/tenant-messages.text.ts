@@ -45,7 +45,7 @@ function nameWithTitle(name: string, gender: Gender | null): string {
   return gender === null ? name : `${name} ${BANGLA_TITLES[gender]}`;
 }
 
-const WORDS: Record<ReceiptLanguage, MessageWords> = {
+export const WORDS: Record<ReceiptLanguage, MessageWords> = {
   BN: {
     greeting: (name, gender) => `আসসালামু আলাইকুম, ${nameWithTitle(name, gender)}।`,
     billHeading: (month, flat) => `${month} মাসের বিল, ফ্ল্যাট ${flat}:`,
@@ -77,10 +77,10 @@ const WORDS: Record<ReceiptLanguage, MessageWords> = {
   },
 };
 
-const DIVIDER = "━━━━━━━━━━";
+export const DIVIDER = "━━━━━━━━━━";
 
 // WhatsApp shows text between two stars in bold
-function bold(text: string): string {
+export function bold(text: string): string {
   return `*${text}*`;
 }
 
@@ -93,7 +93,7 @@ function tenantName(language: ReceiptLanguage, tenant: MessageTenant): string {
 
 // The top of every message: the house name in bold, the greeting, and what the message is about.
 // An empty line follows, so the amounts stand apart.
-function opening(language: ReceiptLanguage, tenant: MessageTenant, heading: string): string[] {
+export function opening(language: ReceiptLanguage, tenant: MessageTenant, heading: string): string[] {
   const greeting = WORDS[language].greeting(tenantName(language, tenant), tenant.gender);
   return [bold(RECEIPT_WORDS[language].house), greeting, heading, ""];
 }
@@ -115,7 +115,7 @@ function englishOrdinal(day: number): string {
 
 // An item from another month than the message's month carries its own month,
 // like an electricity bill that came a month late: "বিদ্যুৎ বিল (নভেম্বর ২০২৬)"
-function itemLabel(language: ReceiptLanguage, item: MessageItem, messageMonth: string): string {
+export function itemLabel(language: ReceiptLanguage, item: MessageItem, messageMonth: string): string {
   const label = WORDS[language].items[item.type];
   return item.month === messageMonth ? label : `${label} (${formatMonth(language, item.month)})`;
 }

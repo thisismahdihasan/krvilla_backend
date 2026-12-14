@@ -17,3 +17,16 @@ export function todayInDhaka(now: Date = new Date()): string {
 export function thisMonthInDhaka(now: Date = new Date()): string {
   return todayInDhaka(now).slice(0, 7);
 }
+
+const dhakaHourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", hourCycle: "h23" });
+
+// The hour on the clock in Dhaka right now, 0 to 23
+export function hourInDhaka(now: Date = new Date()): number {
+  return Number(dhakaHourFormat.format(now));
+}
+
+// The moment a Dhaka clock shows hour:00 on that day. Bangladesh is always UTC+6 (no summer time).
+// day is text like "2026-12-14".
+export function dhakaMoment(day: string, hour: number): Date {
+  return new Date(`${day}T${String(hour).padStart(2, "0")}:00:00+06:00`);
+}

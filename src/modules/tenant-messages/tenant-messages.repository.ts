@@ -41,7 +41,15 @@ export async function findMonthMoney(tenancyId: string, month: Date) {
 export function findBillForMessage(id: string) {
   return prisma.utilityBill.findUnique({
     where: { id },
-    select: { id: true, type: true, month: true, amount: true, payments: voidedOnly, tenancy: { select: tenantSelect } },
+    select: {
+      id: true,
+      type: true,
+      month: true,
+      amount: true,
+      palliBidyutLastDate: true,
+      payments: voidedOnly,
+      tenancy: { select: tenantSelect },
+    },
   });
 }
 
