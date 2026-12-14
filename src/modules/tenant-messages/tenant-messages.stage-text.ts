@@ -24,6 +24,7 @@ type StageWords = {
   lastDayToday: (lastDay: string) => string;
   ignoreIfPaid: string;
   letUsKnow: string;
+  lateFee: string;
 };
 
 const STAGE_WORDS: Record<ReceiptLanguage, StageWords> = {
@@ -38,6 +39,7 @@ const STAGE_WORDS: Record<ReceiptLanguage, StageWords> = {
     lastDayToday: (lastDay) => `পরিশোধের শেষ তারিখ আজ, ${lastDay}।`,
     ignoreIfPaid: "ইতিমধ্যে পরিশোধ করে থাকলে মেসেজটি এড়িয়ে যান।",
     letUsKnow: "কোনো সমস্যা থাকলে আমাদের জানান।",
+    lateFee: "এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।",
   },
   EN: {
     reminderHeading: (month, flat) => `A gentle reminder: the ${month} bill is still unpaid, Flat ${flat}:`,
@@ -49,6 +51,7 @@ const STAGE_WORDS: Record<ReceiptLanguage, StageWords> = {
     lastDayToday: (lastDay) => `The last day to pay is today, ${lastDay}.`,
     ignoreIfPaid: "If you have already paid, please ignore this message.",
     letUsKnow: "If there is any problem, please let us know.",
+    lateFee: "If paid after this date, a late fee may be added.",
   },
 };
 
@@ -62,7 +65,8 @@ function itemLines(language: ReceiptLanguage, items: MessageItem[], month: strin
 
 // "The last day is ..., 2 days left", or "today" on the day itself.
 // Once the day has passed there is nothing to count down, so it asks to pay soon.
-export function lastDayLines(language: ReceiptLanguage, lastDay: string, today: string): string[] {
+// withLateFee adds the late fee warning right under the last day (electricity only, because Palli Bidyut charges one).
+export function lastDayLines(language: ReceiptLanguage, lastDay: string, today: string, withLateFee = false): string[] {
   const words = STAGE_WORDS[language];
   const daysLeft = daysBetween(today, lastDay);
   if (daysLeft < 0) return [WORDS[language].paySoon];
@@ -70,7 +74,7 @@ export function lastDayLines(language: ReceiptLanguage, lastDay: string, today: 
     daysLeft === 0
       ? words.lastDayToday(formatDayMonth(language, lastDay))
       : words.lastDayIn(formatDayMonth(language, lastDay), numberText(language, daysLeft));
-  return [line, words.ignoreIfPaid];
+  return withLateFee ? [line, words.lateFee, words.ignoreIfPaid] : [line, words.ignoreIfPaid];
 }
 
 // The 8th: the month's bill is still unpaid, with the days left until the last day (the 10th).
@@ -133,17 +137,18 @@ export function electricityNewText(
 ): string {
   const words = WORDS[language];
   const item: MessageItem = { type: "ELECTRICITY", month, amount };
+  // Before the last day: the date, and the late fee warning under it. After it: just "please pay soon".
   const deadlinePassed = daysBetween(today, tenantDeadline) < 0;
-  const payLine = deadlinePassed
-    ? words.paySoon
-    : STAGE_WORDS[language].payByDate(formatDayMonth(language, tenantDeadline));
+  const payLines = deadlinePassed
+    ? [words.paySoon]
+    : [STAGE_WORDS[language].payByDate(formatDayMonth(language, tenantDeadline)), STAGE_WORDS[language].lateFee];
   return [
     ...opening(language, tenant, words.billHeading(formatMonth(language, month), tenant.flatCode)),
     ...itemLines(language, [item], month),
     DIVIDER,
     bold(`${words.total}: ${formatTaka(language, amount)}`),
     "",
-    payLine,
+    ...payLines,
     words.thanks,
     words.footer,
   ].join("\n");
@@ -165,7 +170,7 @@ export function electricityReminderText(
     // An empty message month, so the line always shows the bill's month: "বিদ্যুৎ বিল (নভেম্বর ২০২৬)"
     bold(`${itemLabel(language, item, "")}: ${formatTaka(language, amount)}`),
     "",
-    ...lastDayLines(language, tenantDeadline, today),
+    ...lastDayLines(language, tenantDeadline, today, true),
     words.thanks,
     words.footer,
   ].join("\n");

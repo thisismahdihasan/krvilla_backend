@@ -55,6 +55,11 @@ describe("lastDayLines", () => {
   it("asks to pay soon once the last day has passed", () => {
     assert.deepEqual(lastDayLines("EN", "2026-12-10", "2026-12-11"), ["Please pay as soon as you can."]);
   });
+
+  it("adds the late fee warning only when asked (electricity), and never for rent", () => {
+    assert.ok(!lastDayLines("BN", "2026-12-10", "2026-12-08").includes("এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।"));
+    assert.equal(lastDayLines("BN", "2026-12-10", "2026-12-08", true)[1], "এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।");
+  });
 });
 
 describe("rentOverdueText", () => {
@@ -91,18 +96,23 @@ describe("electricityNewText", () => {
     const text = electricityNewText("BN", karim, "2026-11", 1100, "2027-01-03", "2026-12-20");
     assert.ok(text.includes("নভেম্বর ২০২৬ মাসের বিল, ফ্ল্যাট 2A:"));
     assert.ok(text.includes("বিদ্যুৎ বিল: ৳ ১,১০০"));
-    assert.ok(text.includes("পরিশোধের শেষ তারিখ ৩ জানুয়ারি। অনুগ্রহ করে এর মধ্যে পরিশোধ করুন।"));
+    assert.ok(
+      text.includes(
+        "পরিশোধের শেষ তারিখ ৩ জানুয়ারি। অনুগ্রহ করে এর মধ্যে পরিশোধ করুন।\nএর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।",
+      ),
+    );
   });
 
   it("asks to pay soon when the bill was entered after the tenant's last day", () => {
     const text = electricityNewText("EN", karim, "2026-11", 1100, "2027-01-03", "2027-01-04");
     assert.ok(text.includes("Please pay as soon as you can."));
     assert.ok(!text.includes("Please pay by"));
+    assert.ok(!text.includes("late fee"));
   });
 
   it("writes the English pay-by line without 'the'", () => {
     const text = electricityNewText("EN", karim, "2026-11", 1100, "2027-01-03", "2026-12-20");
-    assert.ok(text.includes("Please pay by 3 January."));
+    assert.ok(text.includes("Please pay by 3 January.\nIf paid after this date, a late fee may be added."));
   });
 });
 
@@ -118,6 +128,7 @@ describe("electricityReminderText", () => {
         "*বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০*",
         "",
         "পরিশোধের শেষ তারিখ ৩ জানুয়ারি, আর ২ দিন বাকি।",
+        "এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।",
         "ইতিমধ্যে পরিশোধ করে থাকলে মেসেজটি এড়িয়ে যান।",
         "ধন্যবাদ।",
         "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
