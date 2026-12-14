@@ -10,6 +10,7 @@ import { registerReportsDocs } from "../reports/reports.docs";
 import { registerRentChargesDocs } from "../rent-charges/rent-charges.docs";
 import { registerRentPaymentsDocs } from "../rent-payments/rent-payments.docs";
 import { registerTenanciesDocs } from "../tenancies/tenancies.docs";
+import { registerTenantMessagesDocs } from "../tenant-messages/tenant-messages.docs";
 import { registerUtilityBillsDocs } from "../utility-bills/utility-bills.docs";
 import { registerCommonDocs } from "./docs.common";
 
@@ -30,6 +31,7 @@ export function buildOpenApiDocument() {
   registerUtilityBillsDocs(registry);
   registerReceiptsDocs(registry);
   registerReportsDocs(registry);
+  registerTenantMessagesDocs(registry);
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: "3.1.0",

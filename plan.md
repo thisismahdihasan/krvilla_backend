@@ -77,7 +77,10 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Tenant messages**
 - The admin page has a "Send on WhatsApp" button. It opens WhatsApp on the admin's phone with the tenant's number and the message already written; the admin taps Send. Nothing is sent by the server.
 - For Imo there is a "Copy message" button; the admin pastes it into Imo by hand.
-- Messages: a bill was entered (with the amount), rent is due, and the receipt link.
+- Monthly message to each main tenant: the rent, waste and wifi still unpaid for that month, together with the total, because tenants skip the waste bill when it is asked for alone. Wifi only shows for a tenant who has a wifi bill. Paid items are left out. It asks to pay by the 10th while that day has not passed.
+- The electricity paper bill comes after the 15th, so electricity gets its own message once the admin enters the bill. The monthly message also has a "+ current bill" option that adds that month's electricity bill when it is already entered and unpaid; the "+" button only shows then.
+- Receipt message after a rent payment: the amount and the receipt link (the receipt PDF for now, the receipt page once the website has it). Not for a voided payment.
+- Messages are in Bangla unless English is chosen. A receipt message uses the payment's receipt language.
 - The backend builds the message text and the `wa.me` link for each tenant, so the frontend only opens it. Phone `01XXXXXXXXX` becomes `8801XXXXXXXXX` in the link.
 
 **Reminders**
@@ -156,7 +159,8 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [ ] Create each month's rent charges by itself on the 1st (the same work as the Generate button)
 - [ ] To-let reminders with reminder log
 - [ ] Unpaid rent reminder to the admin on Telegram
-- [ ] Message text and WhatsApp link per tenant from the backend (bill entered, rent due, receipt link); the "Send on WhatsApp" and "Copy message" buttons come with the frontend
+- [x] Message text and WhatsApp link per tenant from the backend (monthly rent + waste + wifi with a "+ current bill" option, a bill on its own, receipt link)
+- [ ] "Send on WhatsApp", "Copy message" and "+ current bill" buttons on the admin pages (come with the frontend)
 
 **Phase 7 — Public website**
 - [ ] Start of frontend work: a blank home page that reads the backend health

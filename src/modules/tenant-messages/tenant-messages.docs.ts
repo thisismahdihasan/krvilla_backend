@@ -1,0 +1,68 @@
+import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
+import type { z } from "zod";
+import { errorResponses, loggedIn } from "../docs/docs.common";
+import {
+  billMessageParamsSchema,
+  billMessageQuerySchema,
+  billMessageSchema,
+  monthlyMessageQuerySchema,
+  monthlyMessageSchema,
+  receiptMessageParamsSchema,
+  receiptMessageQuerySchema,
+  receiptMessageSchema,
+} from "./tenant-messages.validation";
+
+const json = (schema: z.ZodType) => ({ "application/json": { schema } });
+
+const nothingIsSent =
+  "Nothing is sent and nothing is saved: the answer has the text (for the Imo \"Copy message\" button) " +
+  "and a wa.me link that opens WhatsApp with the tenant's number and the text written in.";
+
+export function registerTenantMessagesDocs(registry: OpenAPIRegistry) {
+  const common = { tags: ["Tenant messages"], security: loggedIn };
+
+  registry.registerPath({
+    ...common,
+    method: "get",
+    path: "/api/v1/messages/monthly",
+    summary:
+      "The monthly message for a main tenant: rent, waste and wifi still unpaid for the month, together with the total. " +
+      "Paid items are left out; wifi only shows when the tenant has a wifi bill. withElectricity=true adds the month's " +
+      "electricity bill if it is entered and unpaid. Asks to pay by the 10th while that day has not passed. " +
+      `${nothingIsSent} Bangla unless lang=EN. 409 when nothing is left to pay or the month was not generated yet.`,
+    request: { query: monthlyMessageQuerySchema },
+    responses: {
+      200: { description: "The message", content: json(monthlyMessageSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "get",
+    path: "/api/v1/messages/bills/{id}",
+    summary:
+      "A message for one unpaid utility bill, mostly the electricity bill once the paper bill arrives. " +
+      `${nothingIsSent} Bangla unless lang=EN. 409 when the bill is paid or 0 taka.`,
+    request: { params: billMessageParamsSchema, query: billMessageQuerySchema },
+    responses: {
+      200: { description: "The message", content: json(billMessageSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "get",
+    path: "/api/v1/messages/receipts/{id}",
+    summary:
+      "A message with a rent payment's amount and its receipt link (the id is the payment's id). " +
+      "The receipt opens in the message's language. Without lang, the payment's receipt language is used. " +
+      `${nothingIsSent} 409 for a voided payment.`,
+    request: { params: receiptMessageParamsSchema, query: receiptMessageQuerySchema },
+    responses: {
+      200: { description: "The message", content: json(receiptMessageSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
+  });
+}
