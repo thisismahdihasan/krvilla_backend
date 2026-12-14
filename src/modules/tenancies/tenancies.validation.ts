@@ -11,7 +11,7 @@ const receiptNameOnSchema = z
 
 const genderSchema = z
   .enum(["MALE", "FEMALE"])
-  .meta({ description: "Bangla messages greet MALE as \"<name> ভাই\" and FEMALE as \"<name> আপু\". Empty: the name alone." });
+  .meta({ description: "Bangla messages greet MALE as \"<name> ভাই\" and FEMALE as \"<name> আপু\". Empty: only the salam (\"আসসালামু আলাইকুম।\"), with no name." });
 
 const languageSchema = z
   .enum(["BN", "EN"])

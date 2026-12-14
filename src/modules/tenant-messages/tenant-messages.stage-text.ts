@@ -1,57 +1,84 @@
 import type { ReceiptLanguage } from "../../generated/prisma/enums";
 import { daysBetween } from "../../lib/date-only";
-import { formatDayMonth, formatMonth, formatTaka } from "../receipts/receipt-text";
+import { formatDayMonth, formatTaka } from "../receipts/receipt-text";
 import type { MessageItem } from "./tenant-messages.rules";
-import { bold, DIVIDER, itemLabel, type MessageTenant, opening, WORDS } from "./tenant-messages.text";
+import {
+  bold,
+  closing,
+  DIVIDER,
+  itemLabel,
+  itemLines,
+  type MessageTenant,
+  monthAndFlat,
+  opening,
+  WORDS,
+} from "./tenant-messages.text";
 
-// The follow-up messages: a friendly reminder before the last day, and a polite but firm one after it.
-// The first message of the month and the receipt are in tenant-messages.text.ts.
+// The follow-up messages: a friendly reminder before the last day, and a polite but firm one after it,
+// and the two electricity messages. The first message of the month and the receipt are in tenant-messages.text.ts.
 //
-// Reminder (8th):                                  Overdue (13th):
-//   একটু মনে করিয়ে দিচ্ছি, ডিসেম্বর ২০২৬ মাসের      ডিসেম্বর ২০২৬ মাসের বিল পরিশোধের সময় (১০ ডিসেম্বর)
-//   বিল এখনো বাকি আছে, ফ্ল্যাট 2A:                    পার হয়ে গেছে, ফ্ল্যাট 2A:
-//   ...items, total...                               ...items, *মোট বাকি*...
-//   পরিশোধের শেষ তারিখ ১০ ডিসেম্বর, আর ২ দিন বাকি।   অনুগ্রহ করে দ্রুত পরিশোধ করুন।
-//   ইতিমধ্যে পরিশোধ করে থাকলে মেসেজটি এড়িয়ে যান।    কোনো সমস্যা থাকলে আমাদের জানান।
+// Reminder (8th):                             Overdue (13th):
+//   ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A                  ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A
+//
+//   এই মাসের বিলটা একটু মনে করিয়ে দিচ্ছি।      বিল দেওয়ার শেষ দিন ছিল ১০ ডিসেম্বর। এখনো বিলটা বাকি আছে।
+//
+//   ...items, *মোট বাকি*...                     ...items, *মোট বাকি*...
+//
+//   বিল দেওয়ার শেষ দিন ১০ ডিসেম্বর।           বিলটা আর দেরি না করে দিয়ে দেবেন।
+//   আর ২ দিন বাকি।                              কোনো অসুবিধা থাকলে আমাকে জানাবেন।
 
 type StageWords = {
-  reminderHeading: (month: string, flat: string) => string;
-  overdueHeading: (month: string, lastDay: string, flat: string) => string;
-  electricityReminderHeading: (flat: string) => string;
   totalDue: string;
-  payByDate: (day: string) => string;
-  lastDayIn: (lastDay: string, daysLeft: string) => string;
-  lastDayToday: (lastDay: string) => string;
-  ignoreIfPaid: string;
-  letUsKnow: string;
-  lateFee: string;
+  rentReminderIntro: string;
+  // daysLeft comes last, because only English needs it (day or days)
+  rentLastDayIn: (lastDay: string, daysText: string, daysLeft: number) => string;
+  rentLastDayToday: (lastDay: string) => string;
+  overdueIntro: (lastDay: string) => string;
+  overdueAsk: string;
+  electricityNewIntro: string;
+  electricityBill: string;
+  deadline: string;
+  payBeforeDeadline: string;
+  electricityReminderIntro: (flat: string) => string;
+  electricityDaysLeft: (daysText: string, daysLeft: number) => string;
+  electricityToday: string;
 };
 
 const STAGE_WORDS: Record<ReceiptLanguage, StageWords> = {
   BN: {
-    reminderHeading: (month, flat) => `একটু মনে করিয়ে দিচ্ছি, ${month} মাসের বিল এখনো বাকি আছে, ফ্ল্যাট ${flat}:`,
-    overdueHeading: (month, lastDay, flat) =>
-      `${month} মাসের বিল পরিশোধের সময় (${lastDay}) পার হয়ে গেছে, ফ্ল্যাট ${flat}:`,
-    electricityReminderHeading: (flat) => `একটু মনে করিয়ে দিচ্ছি, বিদ্যুৎ বিল এখনো বাকি আছে, ফ্ল্যাট ${flat}:`,
     totalDue: "মোট বাকি",
-    payByDate: (day) => `পরিশোধের শেষ তারিখ ${day}। অনুগ্রহ করে এর মধ্যে পরিশোধ করুন।`,
-    lastDayIn: (lastDay, daysLeft) => `পরিশোধের শেষ তারিখ ${lastDay}, আর ${daysLeft} দিন বাকি।`,
-    lastDayToday: (lastDay) => `পরিশোধের শেষ তারিখ আজ, ${lastDay}।`,
-    ignoreIfPaid: "ইতিমধ্যে পরিশোধ করে থাকলে মেসেজটি এড়িয়ে যান।",
-    letUsKnow: "কোনো সমস্যা থাকলে আমাদের জানান।",
-    lateFee: "এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।",
+    rentReminderIntro: "এই মাসের বিলটা একটু মনে করিয়ে দিচ্ছি।",
+    rentLastDayIn: (lastDay, daysText) => `বিল দেওয়ার শেষ দিন ${lastDay}। আর ${daysText} দিন বাকি।`,
+    rentLastDayToday: (lastDay) => `আজ ${lastDay}, বিল দেওয়ার শেষ দিন।`,
+    overdueIntro: (lastDay) => `বিল দেওয়ার শেষ দিন ছিল ${lastDay}। এখনো বিলটা বাকি আছে।`,
+    overdueAsk: "বিলটা আর দেরি না করে দিয়ে দেবেন। কোনো অসুবিধা থাকলে আমাকে জানাবেন।",
+    electricityNewIntro: "বিদ্যুৎ বিল এসেছে।",
+    electricityBill: "বিদ্যুৎ বিল",
+    deadline: "দেওয়ার শেষ দিন",
+    payBeforeDeadline: "এর মধ্যে বিলটা দিয়ে দেবেন, যাতে পল্লী বিদ্যুতের বিলম্ব মাশুল না লাগে।",
+    electricityReminderIntro: (flat) => `ফ্ল্যাট ${flat}-এর বিদ্যুৎ বিলটা একটু মনে করিয়ে দিচ্ছি।`,
+    electricityDaysLeft: (daysText) =>
+      `আর ${daysText} দিন বাকি। এর মধ্যে বিলটা দিয়ে দেবেন, যাতে পল্লী বিদ্যুতের বিলম্ব মাশুল না লাগে।`,
+    electricityToday: "আজই বিল দেওয়ার শেষ দিন। আজকের মধ্যে বিলটা দিয়ে দেবেন।",
   },
   EN: {
-    reminderHeading: (month, flat) => `A gentle reminder: the ${month} bill is still unpaid, Flat ${flat}:`,
-    overdueHeading: (month, lastDay, flat) => `The time to pay the ${month} bill (${lastDay}) has passed, Flat ${flat}:`,
-    electricityReminderHeading: (flat) => `A gentle reminder: the electricity bill is still unpaid, Flat ${flat}:`,
     totalDue: "Total due",
-    payByDate: (day) => `Please pay by ${day}.`,
-    lastDayIn: (lastDay, daysLeft) => `The last day to pay is ${lastDay}, ${daysLeft} ${daysLeft === "1" ? "day" : "days"} left.`,
-    lastDayToday: (lastDay) => `The last day to pay is today, ${lastDay}.`,
-    ignoreIfPaid: "If you have already paid, please ignore this message.",
-    letUsKnow: "If there is any problem, please let us know.",
-    lateFee: "If paid after this date, a late fee may be added.",
+    rentReminderIntro: "Just a quick reminder about this month's bill.",
+    rentLastDayIn: (lastDay, daysText, daysLeft) =>
+      `Payment is due by ${lastDay}, with ${daysText} ${daysLeft === 1 ? "day" : "days"} left.`,
+    rentLastDayToday: (lastDay) => `Today, ${lastDay}, is the last day to pay.`,
+    overdueIntro: (lastDay) => `Your bill was due on ${lastDay} and is still unpaid.`,
+    overdueAsk: "Please make the payment without further delay. If you're having any difficulties, please let me know.",
+    electricityNewIntro: "Your electricity bill is ready.",
+    electricityBill: "Electricity bill",
+    deadline: "Payment deadline",
+    payBeforeDeadline: "Please pay by this date to avoid any late fees from Palli Bidyut.",
+    electricityReminderIntro: (flat) => `Just a quick reminder about the electricity bill for Flat ${flat}.`,
+    electricityDaysLeft: (daysText, daysLeft) =>
+      daysLeft === 1
+        ? "There is 1 day left to pay. Please pay on time to avoid any late fees from Palli Bidyut."
+        : `There are ${daysText} days left to pay. Please pay on time to avoid any late fees from Palli Bidyut.`,
+    electricityToday: "Today is the last day to pay. Please make the payment today.",
   },
 };
 
@@ -59,26 +86,19 @@ function numberText(language: ReceiptLanguage, value: number): string {
   return new Intl.NumberFormat(language === "BN" ? "bn-BD" : "en-IN").format(value);
 }
 
-function itemLines(language: ReceiptLanguage, items: MessageItem[], month: string): string[] {
-  return items.map((item) => `${itemLabel(language, item, month)}: ${formatTaka(language, item.amount)}`);
-}
-
-// "The last day is ..., 2 days left", or "today" on the day itself.
+// The rent's last-day line: "the last day is ..., 2 days left", or "today is the last day" on the day itself.
 // Once the day has passed there is nothing to count down, so it asks to pay soon.
-// withLateFee adds the late fee warning right under the last day (electricity only, because Palli Bidyut charges one).
-export function lastDayLines(language: ReceiptLanguage, lastDay: string, today: string, withLateFee = false): string[] {
+// lastDay and today are days like "2026-12-10".
+export function rentLastDayLine(language: ReceiptLanguage, lastDay: string, today: string): string {
   const words = STAGE_WORDS[language];
   const daysLeft = daysBetween(today, lastDay);
-  if (daysLeft < 0) return [WORDS[language].paySoon];
-  const line =
-    daysLeft === 0
-      ? words.lastDayToday(formatDayMonth(language, lastDay))
-      : words.lastDayIn(formatDayMonth(language, lastDay), numberText(language, daysLeft));
-  return withLateFee ? [line, words.lateFee, words.ignoreIfPaid] : [line, words.ignoreIfPaid];
+  const lastDayText = formatDayMonth(language, lastDay);
+  if (daysLeft < 0) return WORDS[language].paySoon;
+  if (daysLeft === 0) return words.rentLastDayToday(lastDayText);
+  return words.rentLastDayIn(lastDayText, numberText(language, daysLeft), daysLeft);
 }
 
-// The 8th: the month's bill is still unpaid, with the days left until the last day (the 10th).
-// lastDay and today are days like "2026-12-10".
+// The 8th: a friendly reminder of the month's bill, with the days left until the last day (the 10th)
 export function rentReminderText(
   language: ReceiptLanguage,
   tenant: MessageTenant,
@@ -88,20 +108,21 @@ export function rentReminderText(
   lastDay: string,
   today: string,
 ): string {
-  const words = WORDS[language];
+  const stage = STAGE_WORDS[language];
   return [
-    ...opening(language, tenant, STAGE_WORDS[language].reminderHeading(formatMonth(language, month), tenant.flatCode)),
+    ...opening(language, tenant, monthAndFlat(language, month, tenant.flatCode)),
+    stage.rentReminderIntro,
+    "",
     ...itemLines(language, items, month),
     DIVIDER,
-    bold(`${words.total}: ${formatTaka(language, total)}`),
+    bold(`${stage.totalDue}: ${formatTaka(language, total)}`),
     "",
-    ...lastDayLines(language, lastDay, today),
-    words.thanks,
-    words.footer,
+    rentLastDayLine(language, lastDay, today),
+    ...closing(language),
   ].join("\n");
 }
 
-// The 13th: the last day has passed. Polite, but it asks to pay soon and to say if there is a problem.
+// The 13th: the last day has passed. Polite, but it asks to pay without more delay and to say if there is a problem.
 export function rentOverdueText(
   language: ReceiptLanguage,
   tenant: MessageTenant,
@@ -110,19 +131,34 @@ export function rentOverdueText(
   total: number,
   lastDay: string,
 ): string {
-  const words = WORDS[language];
   const stage = STAGE_WORDS[language];
-  const heading = stage.overdueHeading(formatMonth(language, month), formatDayMonth(language, lastDay), tenant.flatCode);
   return [
-    ...opening(language, tenant, heading),
+    ...opening(language, tenant, monthAndFlat(language, month, tenant.flatCode)),
+    stage.overdueIntro(formatDayMonth(language, lastDay)),
+    "",
     ...itemLines(language, items, month),
     DIVIDER,
     bold(`${stage.totalDue}: ${formatTaka(language, total)}`),
     "",
-    `${words.paySoon} ${stage.letUsKnow}`,
-    words.thanks,
-    words.footer,
+    stage.overdueAsk,
+    ...closing(language),
   ].join("\n");
+}
+
+// The electricity lines under the amount: the tenant's last day in bold and why to pay by then.
+// On the last day itself the reminder says "today", and once it has passed only "please pay soon" is left.
+// daysLeftLine is the countdown line, which only the reminder has.
+function electricityDeadlineLines(
+  language: ReceiptLanguage,
+  tenantDeadline: string,
+  today: string,
+  daysLeftLine: (daysLeft: number) => string,
+): string[] {
+  const stage = STAGE_WORDS[language];
+  const daysLeft = daysBetween(today, tenantDeadline);
+  if (daysLeft < 0) return ["", WORDS[language].paySoon];
+  const deadlineLine = bold(`${stage.deadline}: ${formatDayMonth(language, tenantDeadline)}`);
+  return [deadlineLine, "", daysLeft === 0 ? stage.electricityToday : daysLeftLine(daysLeft)];
 }
 
 // The electricity bill when it is entered. The tenant sees only the tenant's last day
@@ -135,22 +171,14 @@ export function electricityNewText(
   tenantDeadline: string,
   today: string,
 ): string {
-  const words = WORDS[language];
-  const item: MessageItem = { type: "ELECTRICITY", month, amount };
-  // Before the last day: the date, and the late fee warning under it. After it: just "please pay soon".
-  const deadlinePassed = daysBetween(today, tenantDeadline) < 0;
-  const payLines = deadlinePassed
-    ? [words.paySoon]
-    : [STAGE_WORDS[language].payByDate(formatDayMonth(language, tenantDeadline)), STAGE_WORDS[language].lateFee];
+  const stage = STAGE_WORDS[language];
   return [
-    ...opening(language, tenant, words.billHeading(formatMonth(language, month), tenant.flatCode)),
-    ...itemLines(language, [item], month),
-    DIVIDER,
-    bold(`${words.total}: ${formatTaka(language, amount)}`),
+    ...opening(language, tenant, monthAndFlat(language, month, tenant.flatCode)),
+    stage.electricityNewIntro,
     "",
-    ...payLines,
-    words.thanks,
-    words.footer,
+    bold(`${stage.electricityBill}: ${formatTaka(language, amount)}`),
+    ...electricityDeadlineLines(language, tenantDeadline, today, () => stage.payBeforeDeadline),
+    ...closing(language),
   ].join("\n");
 }
 
@@ -163,15 +191,15 @@ export function electricityReminderText(
   tenantDeadline: string,
   today: string,
 ): string {
-  const words = WORDS[language];
+  const stage = STAGE_WORDS[language];
   const item: MessageItem = { type: "ELECTRICITY", month, amount };
   return [
-    ...opening(language, tenant, STAGE_WORDS[language].electricityReminderHeading(tenant.flatCode)),
+    ...opening(language, tenant, stage.electricityReminderIntro(tenant.flatCode)),
     // An empty message month, so the line always shows the bill's month: "বিদ্যুৎ বিল (নভেম্বর ২০২৬)"
     bold(`${itemLabel(language, item, "")}: ${formatTaka(language, amount)}`),
-    "",
-    ...lastDayLines(language, tenantDeadline, today, true),
-    words.thanks,
-    words.footer,
+    ...electricityDeadlineLines(language, tenantDeadline, today, (daysLeft) =>
+      stage.electricityDaysLeft(numberText(language, daysLeft), daysLeft),
+    ),
+    ...closing(language),
   ].join("\n");
 }

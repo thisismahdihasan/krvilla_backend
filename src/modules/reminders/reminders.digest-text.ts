@@ -2,23 +2,26 @@ import type { TenantMessageKind } from "../../generated/prisma/enums";
 import { daysBetween } from "../../lib/date-only";
 import { formatDay, formatDayMonth, formatMonth, formatTaka } from "../receipts/receipt-text";
 import { RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
-import type { ButtonAction, MessageTarget } from "../telegram/telegram.codes";
-import type { Digest, DigestTenant } from "./reminders.digest";
-import { banglaNumber, type ReminderSettings, snoozeLabel } from "./reminders.rules";
+import type { Digest } from "./reminders.digest";
+import { type Debt, type TenantBlock, tenantBlocks } from "./reminders.digest-blocks";
+import { banglaNumber } from "./reminders.rules";
 
-// The words of the daily Telegram message, in Bangla, one part per kind of work:
+// The words of the daily Telegram message, in Bangla. Each tenant shows once, with everything about them,
+// and the work for the whole house comes last:
 //
-//   কে.আর ভিলা · আজকের কাজ
-//   ১৪ ডিসেম্বর, ২০২৬
+//   🏠 কে.আর ভিলা | আজকের কাজ
+//   ১৩ ডিসেম্বর, ২০২৬
 //
-//   📨 ভাড়াটিয়াকে মেসেজ পাঠান
-//   • 2A করিম: মনে করানো (শেষ তারিখ ১০), ৳ ৯,১০০
-//   ...
+//   👤 1A — রহিম
+//   💰 ভাড়া ও বিল বাকি: ৳ ৪,৫০০
+//   📨 ১০ তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।
+//   🚪 বাসা ছাড়বেন ১৯ ডিসেম্বর (আর ৬ দিন বাকি)।
+//   🪧 এই ফ্ল্যাটের To-Let সাইন লাগান।
 //
-// Under it, one row of buttons per thing to do: WhatsApp and "পাঠিয়েছি", "জমা দিয়েছি", and the snooze buttons.
-// Telegram shows <b>text</b> in bold, so names are escaped.
-
-export type DigestButton = { text: string; whatsapp: MessageTarget } | { text: string; action: ButtonAction };
+//   🏠 বাড়ির সাধারণ কাজ
+//   ⚡ নভেম্বর ২০২৬ মাসের বিদ্যুৎ বিলের তথ্য এখনো যোগ করা হয়নি। ...
+//
+// The buttons are in reminders.digest-buttons.ts. Telegram shows <b>text</b> in bold, so names are escaped.
 
 const taka = (amount: number) => formatTaka("BN", amount);
 
@@ -26,129 +29,96 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function who(tenant: DigestTenant): string {
-  return `${tenant.flatCode} ${escapeHtml(tenant.name)}`;
-}
-
+// What the 📨 line asks to send, one per kind of message
 function messageLabel(kind: TenantMessageKind, month: string): string {
+  const monthText = formatMonth("BN", month);
   const labels: Record<TenantMessageKind, string> = {
-    RENT_FIRST: `${formatMonth("BN", month)} মাসের বিল`,
-    RENT_REMINDER: `মনে করানো (শেষ তারিখ ${banglaNumber(RENT_DUE_DAY)})`,
-    RENT_OVERDUE: "সময় পার হওয়ার মেসেজ",
-    ELECTRICITY_NEW: `বিদ্যুৎ বিল (${formatMonth("BN", month)})`,
-    ELECTRICITY_REMINDER: `বিদ্যুৎ বিলের মনে করানো (${formatMonth("BN", month)})`,
+    RENT_FIRST: `${monthText} মাসের বিল পাঠান`,
+    RENT_REMINDER: `ভাড়া দেওয়ার কথা মনে করান (শেষ দিন ${banglaNumber(RENT_DUE_DAY)} তারিখ)`,
+    RENT_OVERDUE: `${banglaNumber(RENT_DUE_DAY)} তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।`,
+    ELECTRICITY_NEW: `বিদ্যুৎ বিল পাঠান (${monthText})`,
+    ELECTRICITY_REMINDER: `বিদ্যুৎ বিল দেওয়ার কথা মনে করান (${monthText})`,
   };
   return labels[kind];
 }
 
-// "আর ৩ দিন", "আজই শেষ দিন", "পার হয়ে গেছে"
-function daysLeftText(today: string, day: string): string {
-  const left = daysBetween(today, day);
-  if (left > 0) return `আর ${banglaNumber(left)} দিন`;
-  if (left === 0) return "আজই শেষ দিন";
-  return "পার হয়ে গেছে, বিলম্ব মাশুল লাগতে পারে";
+// This month's rent needs no month name; an older month and an electricity bill say which month
+function debtLine(debt: Debt, thisMonth: string): string {
+  if (debt.what === "ELECTRICITY") {
+    return `💰 বিদ্যুৎ বিল (${formatMonth("BN", debt.month)}) বাকি: ${taka(debt.amount)}`;
+  }
+  const month = debt.month === thisMonth ? "" : `${formatMonth("BN", debt.month)} মাসের `;
+  return `💰 ${month}ভাড়া ও বিল বাকি: ${taka(debt.amount)}`;
 }
 
-function section(title: string, lines: string[]): string[] {
-  return lines.length === 0 ? [] : ["", `<b>${title}</b>`, ...lines];
+function moveOutLine(day: string, daysLeft: number): string {
+  const dayText = formatDayMonth("BN", day);
+  if (daysLeft < 0) return `🚪 বাসা ছাড়ার তারিখ ${dayText} পার হয়েছে। বাসা ছেড়ে থাকলে Mark as left চাপুন।`;
+  if (daysLeft === 0) return "🚪 আজ বাসা ছাড়ার কথা।";
+  return `🚪 বাসা ছাড়বেন ${dayText} (আর ${banglaNumber(daysLeft)} দিন বাকি)।`;
+}
+
+function tenantBlockLines(block: TenantBlock, thisMonth: string): string[] {
+  const lines = [`<b>👤 ${block.tenant.flatCode} — ${escapeHtml(block.tenant.name)}</b>`];
+  lines.push(...block.debts.map((debt) => debtLine(debt, thisMonth)));
+  lines.push(...block.messages.map((message) => `📨 ${messageLabel(message.target.kind, message.month)}`));
+  if (block.phone) lines.push(`📞 বকেয়া বিলের জন্য ফোন করুন: ${block.tenant.phone}`);
+  if (block.moveOut) lines.push(moveOutLine(block.moveOut.day, block.moveOut.daysLeft));
+  if (block.toLetSign) {
+    // The move-out line already gives the day; without it the sign line says when the flat is free
+    const freeOn = block.moveOut ? "" : `খালি হবে ${formatDayMonth("BN", block.toLetSign.day)}। `;
+    lines.push(`🪧 ${freeOn}এই ফ্ল্যাটের To-Let সাইন লাগান।`);
+  }
+  return lines;
+}
+
+// B08: "আর ৩ দিন বাকি", "আজই শেষ দিন", or the warning once the date has passed
+function palliBidyutDaysLeft(today: string, day: string): string {
+  const left = daysBetween(today, day);
+  if (left > 0) return `আর ${banglaNumber(left)} দিন বাকি`;
+  if (left === 0) return "আজই শেষ দিন";
+  return "শেষ দিন পার হয়েছে, বিলম্ব মাশুল লাগতে পারে";
+}
+
+// The work for the whole house: press Generate, enter the electricity bills, pay Palli Bidyut.
+// Each part is a few lines, with an empty line between parts.
+function houseParts(digest: Digest): string[][] {
+  const parts: string[][] = [];
+  if (digest.generateMissing) {
+    parts.push(["🧾 এই মাসের ভাড়ার হিসাব তৈরি করুন", "Generate টুল থেকে সবার ভাড়া ও মাসিক বিল তৈরি করুন।"]);
+  }
+  const missing = digest.electricityMissing;
+  if (missing) {
+    parts.push([
+      `⚡ ${formatMonth("BN", missing.month)} মাসের বিদ্যুৎ বিলের তথ্য এখনো যোগ করা হয়নি।`,
+      `ফ্ল্যাট: ${missing.tenants.map((tenant) => tenant.flatCode).sort().join(", ")}`,
+      "কাগজের বিল এলে টাকার পরিমাণ ও পল্লী বিদ্যুতের শেষ তারিখ যোগ করুন।",
+    ]);
+  }
+  if (digest.palliBidyutDue.length > 0) {
+    const bills = digest.palliBidyutDue.flatMap((due) => [
+      `• ফ্ল্যাট ${due.tenant.flatCode}`,
+      ...(due.tenant.electricityBillId ? [`  বিল নং: ${escapeHtml(due.tenant.electricityBillId)}`] : []),
+      `  জমা দিতে হবে: ${taka(due.amount)}`,
+      `  শেষ দিন: ${formatDayMonth("BN", due.lastDate)} (${palliBidyutDaysLeft(digest.today, due.lastDate)})`,
+    ]);
+    parts.push(["⚡ পল্লী বিদ্যুতের বিল জমা দিন", ...bills]);
+  }
+  return parts;
 }
 
 export function digestText(digest: Digest): string {
-  const { today } = digest;
-  const lines = [`<b>কে.আর ভিলা</b> · আজকের কাজ`, formatDay("BN", today)];
+  const thisMonth = digest.today.slice(0, 7);
+  const lines = ["<b>🏠 কে.আর ভিলা | আজকের কাজ</b>", formatDay("BN", digest.today)];
 
-  lines.push(
-    ...section("🧾 এই মাসের ভাড়া তৈরি হয়নি", digest.generateMissing ? ["Generate চাপুন: POST /api/v1/rent-charges/generate"] : []),
-  );
+  for (const block of tenantBlocks(digest)) {
+    lines.push("", ...tenantBlockLines(block, thisMonth));
+  }
 
-  const messageLines = digest.messages.map(
-    (message) => `• ${who(message.tenant)}: ${messageLabel(message.target.kind, message.month)}, ${taka(message.amount)}`,
-  );
-  if (messageLines.length > 0) messageLines.push("WhatsApp চেপে পাঠান, তারপর ✅ পাঠিয়েছি চাপুন।");
-  lines.push(...section("📨 ভাড়াটিয়াকে মেসেজ পাঠান", messageLines));
-
-  lines.push(
-    ...section(
-      "📞 ফোন করুন (মেসেজ আর নয়)",
-      digest.phoneCalls.map((call) => {
-        const what = call.what === "RENT" ? "ভাড়া ও বিল" : "বিদ্যুৎ বিল";
-        return `• ${who(call.tenant)}, ${call.tenant.phone}: ${formatMonth("BN", call.month)} এর ${what} ${taka(call.amount)}`;
-      }),
-    ),
-  );
-
-  lines.push(...section("💰 এই মাসের ভাড়া বাকি", digest.unpaidRent.map((rent) => `• ${who(rent.tenant)}: ${taka(rent.amount)}`)));
-
-  const missing = digest.electricityMissing;
-  lines.push(
-    ...section(
-      "⚡ বিদ্যুৎ বিল এখনো দেওয়া হয়নি",
-      missing
-        ? [
-            `${formatMonth("BN", missing.month)} মাসের বিল: ${missing.tenants.map((tenant) => tenant.flatCode).join(", ")}`,
-            "বিল এলে টাকা আর পল্লী বিদ্যুতের শেষ তারিখ দিন।",
-          ]
-        : [],
-    ),
-  );
-
-  lines.push(
-    ...section(
-      "🏦 পল্লী বিদ্যুৎ-এ জমা দিন",
-      digest.palliBidyutDue.map((due) => {
-        const billNumber = due.tenant.electricityBillId ? ` (বিল নং ${escapeHtml(due.tenant.electricityBillId)})` : "";
-        const lastDay = formatDayMonth("BN", due.lastDate);
-        return `• ${due.tenant.flatCode}${billNumber}: ${taka(due.amount)}, শেষ তারিখ ${lastDay}, ${daysLeftText(today, due.lastDate)}`;
-      }),
-    ),
-  );
-
-  lines.push(
-    ...section(
-      "🚪 বাসা ছাড়া",
-      digest.moveOuts.map((moveOut) => {
-        const day = formatDayMonth("BN", moveOut.day);
-        if (moveOut.daysLeft < 0) return `• ${who(moveOut.tenant)}: তারিখ (${day}) পার হয়েছে, Mark as left চাপুন`;
-        if (moveOut.daysLeft === 0) return `• ${who(moveOut.tenant)}: আজ বাসা ছাড়বেন`;
-        return `• ${who(moveOut.tenant)}: ${banglaNumber(moveOut.daysLeft)} দিন পর, ${day}`;
-      }),
-    ),
-  );
-
-  lines.push(
-    ...section(
-      "🪧 To-Let সাইন লাগান",
-      digest.toLetSigns.map((sign) => `• ${sign.tenant.flatCode}: খালি হবে ${formatDayMonth("BN", sign.day)}`),
-    ),
-  );
-
+  const parts = houseParts(digest);
+  if (parts.length > 0) {
+    lines.push("", "<b>🏠 বাড়ির সাধারণ কাজ</b>");
+    parts.forEach((part, index) => lines.push(...(index === 0 ? [] : [""]), ...part));
+  }
   return lines.join("\n");
-}
-
-export function digestButtons(digest: Digest, settings: ReminderSettings): DigestButton[][] {
-  const rows: DigestButton[][] = [];
-
-  for (const message of digest.messages) {
-    const flat = message.tenant.flatCode;
-    rows.push([
-      { text: `📲 ${flat} ${message.tenant.name}`, whatsapp: message.target },
-      { text: `✅ ${flat} পাঠিয়েছি`, action: { type: "SENT", target: message.target } },
-    ]);
-  }
-  if (digest.electricityMissing) {
-    rows.push([{ text: "🕓 আজ বিল আসেনি", action: { type: "HIDE_ELECTRICITY" } }]);
-  }
-  for (const due of digest.palliBidyutDue) {
-    rows.push([{ text: `✅ ${due.tenant.flatCode} জমা দিয়েছি`, action: { type: "PALLI_BIDYUT_PAID", billId: due.billId } }]);
-  }
-  for (const sign of digest.toLetSigns) {
-    rows.push([{ text: `🪧 ${sign.tenant.flatCode} সাইন লাগিয়েছি`, action: { type: "TO_LET_POSTED", tenancyId: sign.tenant.id } }]);
-  }
-
-  const snooze = settings.snoozeOptions.map((option, index) => ({
-    text: `⏰ ${snoozeLabel(option)}`,
-    action: { type: "SNOOZE" as const, index },
-  }));
-  if (snooze.length > 0) rows.push(snooze);
-  return rows;
 }

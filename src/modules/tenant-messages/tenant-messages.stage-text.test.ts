@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import {
   electricityNewText,
   electricityReminderText,
-  lastDayLines,
+  rentLastDayLine,
   rentOverdueText,
   rentReminderText,
 } from "./tenant-messages.stage-text";
@@ -23,42 +23,46 @@ describe("rentReminderText", () => {
       [
         "*কে.আর ভিলা*",
         "আসসালামু আলাইকুম, করিম ভাই।",
-        "একটু মনে করিয়ে দিচ্ছি, ডিসেম্বর ২০২৬ মাসের বিল এখনো বাকি আছে, ফ্ল্যাট 2A:",
         "",
-        "ভাড়া: ৳ ৮,৫০০",
+        "ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A",
+        "",
+        "এই মাসের বিলটা একটু মনে করিয়ে দিচ্ছি।",
+        "",
+        "বাসা ভাড়া: ৳ ৮,৫০০",
         "ময়লার বিল: ৳ ১০০",
-        "ওয়াইফাই: ৳ ৫০০",
+        "ওয়াইফাই বিল: ৳ ৫০০",
         "━━━━━━━━━━",
-        "*মোট: ৳ ৯,১০০*",
+        "*মোট বাকি: ৳ ৯,১০০*",
         "",
-        "পরিশোধের শেষ তারিখ ১০ ডিসেম্বর, আর ২ দিন বাকি।",
-        "ইতিমধ্যে পরিশোধ করে থাকলে মেসেজটি এড়িয়ে যান।",
+        "বিল দেওয়ার শেষ দিন ১০ ডিসেম্বর। আর ২ দিন বাকি।",
+        "",
         "ধন্যবাদ।",
-        "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
+        "কে.আর ভিলা | 01880230924",
       ].join("\n"),
     );
   });
 
-  it("writes the English reminder", () => {
+  it("writes the English reminder, with 'day' for one day left", () => {
     const text = rentReminderText("EN", karim, "2026-12", items, 9100, "2026-12-10", "2026-12-09");
-    assert.ok(text.includes("A gentle reminder: the December 2026 bill is still unpaid, Flat 2A:"));
-    assert.ok(text.includes("The last day to pay is 10 December, 1 day left."));
-    assert.ok(text.includes("If you have already paid, please ignore this message."));
+    assert.ok(text.includes("Just a quick reminder about this month's bill."));
+    assert.ok(text.includes("*Total due: Tk 9,100*"));
+    assert.ok(text.includes("Payment is due by 10 December, with 1 day left."));
+    assert.ok(!text.includes("already paid"));
   });
 });
 
-describe("lastDayLines", () => {
+describe("rentLastDayLine", () => {
   it("says today on the last day itself", () => {
-    assert.deepEqual(lastDayLines("BN", "2026-12-10", "2026-12-10")[0], "পরিশোধের শেষ তারিখ আজ, ১০ ডিসেম্বর।");
+    assert.equal(rentLastDayLine("BN", "2026-12-10", "2026-12-10"), "আজ ১০ ডিসেম্বর, বিল দেওয়ার শেষ দিন।");
+    assert.equal(rentLastDayLine("EN", "2026-12-10", "2026-12-10"), "Today, 10 December, is the last day to pay.");
+  });
+
+  it("counts the days in English with 'days' for more than one", () => {
+    assert.equal(rentLastDayLine("EN", "2026-12-10", "2026-12-08"), "Payment is due by 10 December, with 2 days left.");
   });
 
   it("asks to pay soon once the last day has passed", () => {
-    assert.deepEqual(lastDayLines("EN", "2026-12-10", "2026-12-11"), ["Please pay as soon as you can."]);
-  });
-
-  it("adds the late fee warning only when asked (electricity), and never for rent", () => {
-    assert.ok(!lastDayLines("BN", "2026-12-10", "2026-12-08").includes("এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।"));
-    assert.equal(lastDayLines("BN", "2026-12-10", "2026-12-08", true)[1], "এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।");
+    assert.equal(rentLastDayLine("EN", "2026-12-10", "2026-12-11"), "Please make the payment as soon as possible.");
   });
 });
 
@@ -69,15 +73,19 @@ describe("rentOverdueText", () => {
       [
         "*কে.আর ভিলা*",
         "আসসালামু আলাইকুম, সালমা আপু।",
-        "ডিসেম্বর ২০২৬ মাসের বিল পরিশোধের সময় (১০ ডিসেম্বর) পার হয়ে গেছে, ফ্ল্যাট 3B:",
         "",
-        "ভাড়া: ৳ ৮,৫০০",
+        "ডিসেম্বর ২০২৬ | ফ্ল্যাট 3B",
+        "",
+        "বিল দেওয়ার শেষ দিন ছিল ১০ ডিসেম্বর। এখনো বিলটা বাকি আছে।",
+        "",
+        "বাসা ভাড়া: ৳ ৮,৫০০",
         "━━━━━━━━━━",
         "*মোট বাকি: ৳ ৮,৫০০*",
         "",
-        "অনুগ্রহ করে দ্রুত পরিশোধ করুন। কোনো সমস্যা থাকলে আমাদের জানান।",
+        "বিলটা আর দেরি না করে দিয়ে দেবেন। কোনো অসুবিধা থাকলে আমাকে জানাবেন।",
+        "",
         "ধন্যবাদ।",
-        "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
+        "কে.আর ভিলা | 01880230924",
       ].join("\n"),
     );
   });
@@ -85,34 +93,52 @@ describe("rentOverdueText", () => {
   it("writes the English overdue message", () => {
     const text = rentOverdueText("EN", salma, "2026-12", items, 9100, "2026-12-10");
     assert.ok(text.includes("Dear Salma,"));
-    assert.ok(text.includes("The time to pay the December 2026 bill (10 December) has passed, Flat 3B:"));
+    assert.ok(text.includes("Your bill was due on 10 December and is still unpaid."));
     assert.ok(text.includes("*Total due: Tk 9,100*"));
-    assert.ok(text.includes("Please pay as soon as you can. If there is any problem, please let us know."));
+    assert.ok(
+      text.includes("Please make the payment without further delay. If you're having any difficulties, please let me know."),
+    );
   });
 });
 
 describe("electricityNewText", () => {
   it("shows the tenant's last day, never Palli Bidyut's", () => {
-    const text = electricityNewText("BN", karim, "2026-11", 1100, "2027-01-03", "2026-12-20");
-    assert.ok(text.includes("নভেম্বর ২০২৬ মাসের বিল, ফ্ল্যাট 2A:"));
-    assert.ok(text.includes("বিদ্যুৎ বিল: ৳ ১,১০০"));
-    assert.ok(
-      text.includes(
-        "পরিশোধের শেষ তারিখ ৩ জানুয়ারি। অনুগ্রহ করে এর মধ্যে পরিশোধ করুন।\nএর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।",
-      ),
+    assert.equal(
+      electricityNewText("BN", karim, "2026-11", 1100, "2027-01-03", "2026-12-20"),
+      [
+        "*কে.আর ভিলা*",
+        "আসসালামু আলাইকুম, করিম ভাই।",
+        "",
+        "নভেম্বর ২০২৬ | ফ্ল্যাট 2A",
+        "",
+        "বিদ্যুৎ বিল এসেছে।",
+        "",
+        "*বিদ্যুৎ বিল: ৳ ১,১০০*",
+        "*দেওয়ার শেষ দিন: ৩ জানুয়ারি*",
+        "",
+        "এর মধ্যে বিলটা দিয়ে দেবেন, যাতে পল্লী বিদ্যুতের বিলম্ব মাশুল না লাগে।",
+        "",
+        "ধন্যবাদ।",
+        "কে.আর ভিলা | 01880230924",
+      ].join("\n"),
     );
   });
 
-  it("asks to pay soon when the bill was entered after the tenant's last day", () => {
+  it("asks to pay soon, with no deadline, when the bill was entered after the tenant's last day", () => {
     const text = electricityNewText("EN", karim, "2026-11", 1100, "2027-01-03", "2027-01-04");
-    assert.ok(text.includes("Please pay as soon as you can."));
-    assert.ok(!text.includes("Please pay by"));
+    assert.ok(text.includes("*Electricity bill: Tk 1,100*\n\nPlease make the payment as soon as possible.\n"));
+    assert.ok(!text.includes("deadline"));
     assert.ok(!text.includes("late fee"));
   });
 
-  it("writes the English pay-by line without 'the'", () => {
+  it("writes the English deadline lines", () => {
     const text = electricityNewText("EN", karim, "2026-11", 1100, "2027-01-03", "2026-12-20");
-    assert.ok(text.includes("Please pay by 3 January.\nIf paid after this date, a late fee may be added."));
+    assert.ok(text.includes("Your electricity bill is ready."));
+    assert.ok(
+      text.includes(
+        "*Payment deadline: 3 January*\n\nPlease pay by this date to avoid any late fees from Palli Bidyut.",
+      ),
+    );
   });
 });
 
@@ -123,16 +149,30 @@ describe("electricityReminderText", () => {
       [
         "*কে.আর ভিলা*",
         "আসসালামু আলাইকুম, করিম ভাই।",
-        "একটু মনে করিয়ে দিচ্ছি, বিদ্যুৎ বিল এখনো বাকি আছে, ফ্ল্যাট 2A:",
+        "",
+        "ফ্ল্যাট 2A-এর বিদ্যুৎ বিলটা একটু মনে করিয়ে দিচ্ছি।",
         "",
         "*বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০*",
+        "*দেওয়ার শেষ দিন: ৩ জানুয়ারি*",
         "",
-        "পরিশোধের শেষ তারিখ ৩ জানুয়ারি, আর ২ দিন বাকি।",
-        "এর পরে পরিশোধ করলে বিলম্ব মাশুল যোগ হতে পারে।",
-        "ইতিমধ্যে পরিশোধ করে থাকলে মেসেজটি এড়িয়ে যান।",
+        "আর ২ দিন বাকি। এর মধ্যে বিলটা দিয়ে দেবেন, যাতে পল্লী বিদ্যুতের বিলম্ব মাশুল না লাগে।",
+        "",
         "ধন্যবাদ।",
-        "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
+        "কে.আর ভিলা | 01880230924",
       ].join("\n"),
     );
+  });
+
+  it("says today on the last day, and only 'pay soon' after it", () => {
+    const today = electricityReminderText("BN", karim, "2026-11", 1100, "2027-01-03", "2027-01-03");
+    assert.ok(today.includes("\nআজই বিল দেওয়ার শেষ দিন। আজকের মধ্যে বিলটা দিয়ে দেবেন।\n"));
+    const late = electricityReminderText("EN", karim, "2026-11", 1100, "2027-01-03", "2027-01-04");
+    assert.ok(late.includes("*Electricity (November 2026): Tk 1,100*\n\nPlease make the payment as soon as possible.\n"));
+  });
+
+  it("writes the English countdown, with 'is 1 day' for one day", () => {
+    const text = electricityReminderText("EN", karim, "2026-11", 1100, "2027-01-03", "2027-01-02");
+    assert.ok(text.includes("Just a quick reminder about the electricity bill for Flat 2A."));
+    assert.ok(text.includes("There is 1 day left to pay. Please pay on time to avoid any late fees from Palli Bidyut."));
   });
 });

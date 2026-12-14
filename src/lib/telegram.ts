@@ -98,5 +98,5 @@ export async function setWebhook(url: string, secretToken: string) {
     allowed_updates: ["message", "callback_query"],
     drop_pending_updates: true,
   });
-  await callTelegram("setMyCommands", { commands: [{ command: "today", description: "আজকের কাজ" }] });
+  await callTelegram("setMyCommands", { commands: [{ command: "today", description: "আজকের কাজের তালিকা" }] });
 }
