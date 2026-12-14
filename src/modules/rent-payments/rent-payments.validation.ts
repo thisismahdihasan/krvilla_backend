@@ -28,7 +28,9 @@ export const recordPaymentBodySchema = z
         example: "9A7B6C5D4E",
       }),
     note: z.string().trim().min(1).max(500).optional(),
-    receiptLanguage: z.enum(["BN", "EN"]).default("BN").meta({ description: "Language of the receipt. The receipt link can still show the other language." }),
+    receiptLanguage: z.enum(["BN", "EN"]).optional().meta({
+      description: "Language of the receipt. Leave empty for the tenant's language. The receipt link can still show the other language.",
+    }),
   })
   .superRefine((data, ctx) => {
     if (data.transactionRef && !SOURCES_WITH_TRX_ID.includes(data.source)) {

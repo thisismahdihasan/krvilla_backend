@@ -5,7 +5,12 @@ import { todayInDhaka } from "../../lib/dhaka-time";
 import { isUniqueViolation } from "../../lib/prisma-errors";
 import { formatPayment, getCharge, getChargeSummary } from "../rent-charges/rent-charges.service";
 import { assertPaymentFits } from "../rent-charges/rent-charges.rules";
-import { createPaymentWithAudit, findPaymentBasics, voidPaymentWithAudit } from "./rent-payments.repository";
+import {
+  createPaymentWithAudit,
+  findPaymentBasics,
+  findTenantLanguageOfCharge,
+  voidPaymentWithAudit,
+} from "./rent-payments.repository";
 import { assertNotInFuture } from "./rent-payments.rules";
 import type { RecordPaymentBody, VoidPaymentBody } from "./rent-payments.validation";
 
@@ -18,6 +23,7 @@ export function newReceiptToken() {
 export async function recordPayment(actorId: string, body: RecordPaymentBody) {
   const paidOn = body.paidOn ?? todayInDhaka();
   assertNotInFuture(paidOn, todayInDhaka());
+  const receiptLanguage = body.receiptLanguage ?? (await tenantLanguageOfCharge(body.rentChargeId));
 
   const payment = await savePayment(actorId, {
     rentChargeId: body.rentChargeId,
@@ -27,10 +33,19 @@ export async function recordPayment(actorId: string, body: RecordPaymentBody) {
     transactionRef: body.transactionRef ?? null,
     note: body.note ?? null,
     receiptToken: newReceiptToken(),
-    receiptLanguage: body.receiptLanguage,
+    receiptLanguage,
   });
 
   return { payment: formatPayment(payment), charge: await getChargeSummary(body.rentChargeId) };
+}
+
+// Without a chosen language, the receipt is in the tenant's language
+async function tenantLanguageOfCharge(rentChargeId: string) {
+  const charge = await findTenantLanguageOfCharge(rentChargeId);
+  if (!charge) {
+    throw new NotFoundError("Rent charge not found");
+  }
+  return charge.tenancy.language;
 }
 
 // A wrong payment is never deleted. It is voided with a reason, stays in the history and stops counting.

@@ -55,7 +55,10 @@ export const adjustAdvanceBodySchema = z
       .optional()
       .meta({ description: "The day the money was given back. Leave empty for the adjustment day." }),
     note: reasonSchema.optional().meta({ example: "Kept 300 for a broken window" }),
-    receiptLanguage: z.enum(["BN", "EN"]).default("BN").meta({ description: "Language of the rent receipt" }),
+    receiptLanguage: z
+      .enum(["BN", "EN"])
+      .optional()
+      .meta({ description: "Language of the rent receipt. Leave empty for the tenant's language." }),
   })
   .meta({ id: "AdjustAdvanceBody" });
 

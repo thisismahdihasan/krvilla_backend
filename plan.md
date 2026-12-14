@@ -28,7 +28,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Flat codes: `1A`, `1B`, `2A`, `2B`. A floor that has any tenant record (one who left counts too) cannot be deleted. Flats are only deleted together with their floor.
 
 **Tenancy**
-- Name in English, optional name in Bangla. Phone, NID and other documents, rent, advance.
+- Name in English, optional name in Bangla, optional gender (male / female), language for messages and receipts (Bangla / English, Bangla by default). Phone, NID and other documents, rent, advance.
 - Sublet: the sub-tenant pays the main tenant. The record is linked to the main tenancy. The admin chooses whose name goes on the receipt.
 - Wifi: yes/no and fee. Waste bill: yes/no and fee.
 - Electricity: PREPAID or POSTPAID. Prepaid is the tenant's own business and is not tracked (the meter number can be stored). Postpaid bills are tracked per month and paid to us.
@@ -77,7 +77,11 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 **Tenant messages**
 - The admin page has a "Send on WhatsApp" button. It opens WhatsApp on the admin's phone with the tenant's number and the message already written; the admin taps Send. Nothing is sent by the server.
 - For Imo there is a "Copy message" button; the admin pastes it into Imo by hand.
-- Messages: a bill was entered (with the amount), rent is due, and the receipt link.
+- Monthly message to each main tenant: the rent, waste and wifi still unpaid for that month, together with the total, because tenants skip the waste bill when it is asked for alone. Wifi only shows for a tenant who has a wifi bill. Paid items are left out. It asks to pay by the 10th, or to pay soon once the 10th has passed.
+- Palli Bidyut's paper bill always comes the month after: December's bill arrives around 15-20 January and is entered as December. So electricity gets its own message once the admin enters the bill. The monthly message also has a "+ current bill" option that adds every electricity bill of the tenant that is still unpaid, whatever its month, each on its own line with its own month (November's and December's bill both, if both are unpaid), and counts them in the total. The "+" button only shows when there is one.
+- Receipt message after a rent payment: the amount and the receipt link (the receipt PDF for now, the receipt page once the website has it). Not for a voided payment.
+- Every message is laid out like a small bill: the house name in bold, a greeting (Bangla: "আসসালামু আলাইকুম, {name} ভাই।" for a man, "{name} আপু" for a woman, the name alone when no gender is saved; English: "Dear {name},"), the month and flat, the amounts, a divider line, the total in bold, the request to pay, "ধন্যবাদ।" and the house mobile number. WhatsApp shows `*text*` in bold. No bKash or Nagad number for now. The receipt message has the amount paid and the receipt link, and no request to pay.
+- Messages use the tenant's language, and the other language can be chosen when sending. A new payment's receipt also starts in the tenant's language unless another is chosen. A receipt message uses the payment's receipt language.
 - The backend builds the message text and the `wa.me` link for each tenant, so the frontend only opens it. Phone `01XXXXXXXXX` becomes `8801XXXXXXXXX` in the link.
 
 **Reminders**
@@ -156,7 +160,8 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [ ] Create each month's rent charges by itself on the 1st (the same work as the Generate button)
 - [ ] To-let reminders with reminder log
 - [ ] Unpaid rent reminder to the admin on Telegram
-- [ ] Message text and WhatsApp link per tenant from the backend (bill entered, rent due, receipt link); the "Send on WhatsApp" and "Copy message" buttons come with the frontend
+- [x] Message text and WhatsApp link per tenant from the backend (monthly rent + waste + wifi with a "+ current bill" option, a bill on its own, receipt link)
+- [ ] "Send on WhatsApp", "Copy message" and "+ current bill" buttons on the admin pages (come with the frontend)
 
 **Phase 7 — Public website**
 - [ ] Start of frontend work: a blank home page that reads the backend health
