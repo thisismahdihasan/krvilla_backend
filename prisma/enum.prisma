@@ -121,4 +121,9 @@ enum AuditAction {
   PAYMENT_VOIDED
   // A utility bill's amount was changed with a reason
   BILL_AMOUNT_CHANGED
+  // A user changed their own password
+  PASSWORD_CHANGED
+  // Someone else set the password: the super admin gave an admin a temporary one,
+  // or the "Reset super admin password" workflow ran
+  PASSWORD_RESET
 }

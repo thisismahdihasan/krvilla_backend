@@ -30,3 +30,18 @@ export function hourInDhaka(now: Date = new Date()): number {
 export function dhakaMoment(day: string, hour: number): Date {
   return new Date(`${day}T${String(hour).padStart(2, "0")}:00:00+06:00`);
 }
+
+const dhakaDateTimeFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Dhaka",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+// The date and time on a Dhaka clock, as text like "14 Dec 2026, 11:45 pm"
+export function dhakaDateTimeText(now: Date = new Date()): string {
+  return dhakaDateTimeFormat.format(now);
+}

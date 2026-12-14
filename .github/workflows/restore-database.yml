@@ -1,0 +1,67 @@
+name: Restore database
+
+# Run this by hand (Actions tab, "Restore database", Run workflow) only when data was lost or damaged.
+# It replaces ALL data in the live database with one backup from the "Back up database" workflow.
+#
+# Before it changes anything, it saves the database as it is now in backups/before-restore/
+# (the newest 3 are kept). If you restored the wrong backup, run this again with that copy's name.
+# The restore runs in one transaction: if anything fails, nothing changes.
+# If the backup is older than the newest migration, the log says so: run "Apply migrations" after it.
+#
+# Tenant files (NID photos) in R2 are not part of the database backup and are not touched.
+# Needs these GitHub Secrets: DATABASE_URL, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
+on:
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: "latest, or a backup name like krvilla-2026-12-18-2300.dump (a wrong name lists them all)"
+        required: true
+        default: latest
+      confirm:
+        description: "Type RESTORE (in capital letters) to replace all data with this backup. Anything else changes nothing."
+        required: true
+
+# Never at the same time as "Apply migrations", "Reset database" or "Back up database"
+concurrency:
+  group: apply-migrations
+
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      # Must be the PostgreSQL version Neon runs. Change it together with "Back up database".
+      PG_MAJOR: "18"
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - name: Check the confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRMATION" != "RESTORE" ]; then
+            echo "Nothing was changed. Type RESTORE in the box to run the restore."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Hide database details in the log
+        run: bash .github/scripts/database-backup/hide-database-details.sh
+
+      - name: Install PostgreSQL tools
+        run: bash .github/scripts/database-backup/install-postgres-tools.sh
+
+      - name: Check the database version
+        run: bash .github/scripts/database-backup/check-server-version.sh
+
+      - name: Restore
+        env:
+          BACKUP: ${{ inputs.backup }}
+        run: bash .github/scripts/database-backup/restore.sh

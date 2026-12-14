@@ -13,7 +13,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - No online payment gateway (bKash/Nagad fees). Money is received by hand or by bKash send-money, and the admin records it.
 - Stack: Next.js + TypeScript (frontend), Express + Prisma + TypeScript (backend), PostgreSQL on Neon.
 - Everything in English (code, UI). Receipts can be Bangla or English, chosen when generating.
-- Domains: `krvilla.com` and `api.krvilla.com` (same parent domain, so the login cookie works).
+- Domains and the login cookie: see "Website and login cookie" below. Now the website calls the backend through its own `/api` (a Next.js rewrite), so no domain is needed. Later `krvilla.com` and `api.krvilla.com`, and only settings change.
 - Reminders for the owner: Telegram bot (free). Only the owner's own reminders, never messages to tenants. A GitHub Actions schedule calls a protected endpoint on the backend every hour (Render's free plan has no scheduled jobs). Telegram reaches the bot by webhook, not by polling, because the free server sleeps and restarts.
 - Messages to tenants: WhatsApp or Imo, never Telegram (tenants use WhatsApp and Imo). Sent with a free WhatsApp click-to-chat link (`wa.me`), not the WhatsApp Cloud API, which costs money per message and needs Meta business verification, approved message templates and a separate number. Imo has no API, so Imo messages stay manual.
 - API docs: Swagger (OpenAPI), generated from the Zod schemas so docs and code cannot drift. Served at `/docs` to logged-in admins only, in production too, so it can be checked from a phone. Every backend change updates it.
@@ -21,9 +21,19 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Build order: the whole backend first (with Swagger), then the frontend. The frontend repo stays untouched until then.
 - File storage: Cloudflare R2, a private bucket named `krvilla` (same Cloudflare account as StoreOps, separate bucket and a token that reaches only this bucket). The free 10 GB is plenty because photos are shrunk before they are stored.
 - Test data reset: a manual "Reset database" GitHub workflow (type `RESET` to run it) deletes all data and the tenant files in R2, but keeps the SUPER_ADMIN and the tables. Never run it once real tenants are entered. There is no "delete everything" button in the app or the API.
-- Full live test: a manual "Full test" GitHub workflow runs the whole backend end to end against the live API (login, flats and tenants, NID upload, Generate, payments and receipts, electricity, advance and move-out, safe deletes, income report, tenant messages, one Telegram message) and prints PASS or FAIL per step with a summary. All its data is named `TEST...`; it refuses to run if a real tenant exists. Run "Reset database" after it. It needs the `API_URL` and `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` GitHub Secrets. WhatsApp is never sent, only links are built. The repository is public, so the log shows no password, receipt link or phone number.
+- Full live test: a manual "Full test" GitHub workflow runs the whole backend end to end against the live API (login, flats and tenants, NID upload, Generate, payments and receipts, electricity, advance and move-out, safe deletes, income report, tenant messages, one Telegram message) and prints PASS or FAIL per step with a summary. All its data is named `TEST...`; it refuses to run if a real tenant exists. Run "Reset database" after it. It needs the `API_URL` and `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` GitHub Secrets, so `SUPER_ADMIN_PASSWORD` must always be the super admin's real password. The test admin it makes has to change its password first, like a real one, so each run sends the owner one Telegram note about it. WhatsApp is never sent, only links are built. The repository is public, so the log shows no password, receipt link or phone number.
+- Backups: a "Back up database" GitHub workflow runs every Friday at 11 PM Dhaka time (and by hand any time). It copies the whole database to the private R2 bucket under `backups/weekly/` and keeps the last 8 (two months); older ones are deleted. It uses the same secrets as "Reset database". The `pg_dump` version must match Neon's PostgreSQL version (18 now); the workflow stops with a clear message if they differ. The repository is public, so the log shows only file names, sizes and row counts, never the database address or any data. Tenant files in R2 (NID photos and the rest) are not in the backup; they stay in R2.
+- Restore: a manual "Restore database" workflow, type `RESTORE` to run it. It takes the latest backup or one named by file name. First it saves a copy of the database as it is now under `backups/before-restore/` (last 3 kept), so a wrong restore can be undone, then it replaces everything in one step: if anything fails, nothing changes. If the backup is older than the newest migration, it says so, and "Apply migrations" must be run after it.
 
 ## Business rules
+**Accounts and passwords**
+- A password is 12 to 72 characters.
+- Changing your own password needs the current one, and the new one must be different. After the change, every other phone or browser is logged out, but the one used for the change stays logged in.
+- The super admin chooses the first password of a new admin, and can set a temporary password for an admin who forgot theirs. Either way the admin must choose their own password at the next login and can do nothing else before that. Setting a temporary password logs the admin out everywhere.
+- The super admin's own forgotten password is reset by a manual "Reset super admin password" GitHub workflow (type `PASSWORD` to run it): first put the new password in the `SUPER_ADMIN_PASSWORD` GitHub Secret, then run it. It logs out every old session.
+- Wrong current passwords are limited to 5 tries in 15 minutes, like wrong logins.
+- Every password change or reset is written to the AuditLog (never the password itself), and the owner gets a Telegram message, so a change nobody expected is seen at once.
+
 **Building**
 - Admin adds floors (max 5, a setting). Floors are numbered 1 to 5 (ekotola, dotola, ...). There is no ground floor. Each floor has 2 flats: side A and B.
 - Flat codes: `1A`, `1B`, `2A`, `2B`. A floor that has any tenant record (one who left counts too) cannot be deleted. Flats are only deleted together with their floor.
@@ -40,7 +50,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 **Rent**
 - One rent charge per tenant per month, due by the rent last day (default the 8th, see Tenant message schedule). After that day it shows as overdue. Each charge keeps the last day it was made with.
-- The admin creates a month's charges with a "Generate this month's rent" button: one charge for every active main tenant, at their current rent. Pressing it again only adds the tenants still missing, never a double charge. A sublet tenant gets no charge, because they pay the main tenant. From phase 6 this runs by itself on the 1st.
+- The admin creates a month's charges with a "Generate this month's rent" button: one charge for every active main tenant, at their current rent. Pressing it again only adds the tenants still missing, never a double charge. A sublet tenant gets no charge, because they pay the main tenant. It is never pressed by itself: from the 1st the Telegram bot reminds the owner to press it.
 - A tenant who moved in by that month and had not moved out before it started gets the full rent. For a mid-month move-in or move-out, the admin changes the amount with a reason.
 - Status is calculated: Paid (nothing left), Unpaid (nothing paid, not past the last day), Partial (some paid, not past the last day), Overdue (money left after the last day).
 - Partial payments are allowed. Each payment has its own receipt that shows: paid now, total paid, remaining.
@@ -110,7 +120,7 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - Replaced idea: making each month's rent charges by itself on the 1st. The bot reminds the owner to press "Generate" instead, so a wrong rent or a tenant who just left can be fixed first.
 
 ## Data model (draft)
-- **User**: email, password hash, role, status (Pending / Approved / Rejected / Disabled).
+- **User**: email, password hash, role, status (Pending / Approved / Rejected / Disabled), a token version that goes up with every password change (so older login cookies stop working), and "must change password".
 - **Floor**, **Flat**: unique flat code, and the postpaid electricity bill ID (unique, empty for prepaid).
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
 - **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
@@ -143,22 +153,54 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - Paid green `#1E7A46`: fully paid
 - Font: Hind Siliguri (Bangla and English). The website will use it too.
 
+## Website and login cookie
+- The website calls only its own address: `/api/...`. A Next.js rewrite in `next.config` sends `/api/:path*` on to the backend (`BACKEND_URL`, the Render address for now). To the browser it is one website, so the login cookie is the website's own cookie and works on every phone, with no domain bought.
+- On the backend, `FRONTEND_URL` is the website's address, so the check that every change comes from our own website still passes.
+- To check after the first deploy: the login and password limits must still see each phone's own IP through the proxy (`TRUST_PROXY_HOPS` may need to go from 1 to 2).
+- Later, own domain: the website on `krvilla.com` (Vercel) and the backend on `api.krvilla.com` (Render custom domain). Then only settings change, no code: `BACKEND_URL` on Vercel becomes `https://api.krvilla.com`, and `FRONTEND_URL` on Render becomes `https://krvilla.com`.
+
+## Website pages (admin)
+Built in this order, one page at a time, each one usable on a phone (375 px wide) before the next is started. Endpoints are under `/api/v1`. "Super admin" marks what an admin does not see.
+
+0. **Setup**: the `/api` rewrite, one small API helper (sends the cookie, shows errors in plain words), Hind Siliguri font and the brand colors, a layout with a bottom menu on the phone. A blank home page that shows the backend health (`GET /health`).
+1. **Login** `/login`: `POST /auth/login`, then `GET /auth/me` on every admin page (not logged in goes back to `/login`). Logout button: `POST /auth/logout`.
+2. **Change password** `/account/password`: `POST /auth/change-password`. When `GET /auth/me` says `mustChangePassword`, every page sends the admin here first.
+3. **Building** `/admin/building`: floors and flats, the floor limit, each postpaid flat's bill ID. `GET /building`, `POST /building/floors`, `DELETE /building/floors/{id}`, `PATCH /building/flats/{id}`, `PATCH /building/settings`.
+4. **Tenants** `/admin/tenants`: list by flat (active and left) and an "Add tenant" form, sublets under their main tenant. `GET /tenancies`, `POST /tenancies`.
+5. **Tenant page** `/admin/tenants/[id]`, in parts:
+   - Details and edit, move-out date, to-let sign: `GET /tenancies/{id}`, `PATCH /tenancies/{id}`.
+   - Documents (NID front and back, photo, agreement): `GET /tenancies/{id}/documents`, `PUT /tenancies/{id}/documents/{type}`, `GET .../{type}/view`, `GET .../{type}/download`, `DELETE .../{type}`. Photos are shrunk on the phone before upload.
+   - "Mark as left": `POST /tenancies/{id}/leave`. Super admin: undo `POST /tenancies/{id}/undo-leave`, delete a tenant added by mistake `DELETE /tenancies/{id}`.
+6. **Rent** `/admin/rent`: this month by flat with Paid / Partial / Unpaid / Overdue, the "Generate this month's rent" button, add a payment, change an amount, void a payment. `GET /rent-charges`, `POST /rent-charges/generate`, `GET /rent-charges/{id}`, `PATCH /rent-charges/{id}/amount`, `POST /rent-payments`, `POST /rent-payments/{id}/void`. After a payment: the receipt message with "Send on WhatsApp" and "Copy message" (`GET /messages/receipts/{id}`).
+7. **Receipt page** `/r/[token]`, public, no login: the receipt picture `GET /receipts/{token}/png`, a "বাংলা | English" switch (starts in the tenant's receipt language) and "Download PDF" `GET /receipts/{token}`. The receipt link sent to tenants then points here instead of the raw PDF.
+8. **Tenant messages** `/admin/messages`: each tenant's monthly message with "Send on WhatsApp", "Copy message" for Imo and "+ current bill". `GET /messages/monthly`.
+9. **Bills** `/admin/bills`: electricity entry (amount and Palli Bidyut's last date), wifi and waste, mark paid, void, change amount, the day Palli Bidyut was paid. `GET /utility-bills`, `POST /utility-bills/electricity`, `GET /utility-bills/{id}`, `PATCH /utility-bills/{id}/amount`, `PATCH /utility-bills/{id}/palli-bidyut`, `POST /utility-bills/{id}/pay`, `POST /utility-bills/payments/{id}/void`. Bill message: `GET /messages/bills/{id}`.
+10. **Advance** (a part of the tenant page): record, fix, adjust from advance, refund, forfeit. `GET`, `POST`, `PATCH /tenancies/{id}/advance`, `POST .../advance/adjust`, `POST .../advance/refund`, `POST .../advance/forfeit`. Super admin: `POST .../advance/refund/void`, `POST .../advance/forfeit/void`.
+11. **Income report** `/admin/reports`: money in by month (cash, bKash, Nagad, new advances), rent paid from advance, refunds, bills collected, advance kept. `GET /reports/income`.
+12. **Reminder settings** `/admin/settings`: daily hour, snooze buttons, electricity days; super admin also the rent last day and its three day numbers, with the live preview line ("reminder 6th, overdue 11th, phone 13th, starts from January bill"), worked out in the browser while typing. "Send today's message now". `GET /reminders/settings`, `PATCH /reminders/settings`, `GET /reminders/preview`, `POST /reminders/send-now`.
+13. **Admins** `/admin/admins`, super admin only: list, add (the new admin must change the password at first login), disable, set a temporary password. `GET /admins`, `POST /admins`, `PATCH /admins/{id}/status`, `POST /admins/{id}/temporary-password`.
+14. **Public pages**: landing page with house photos and a Login button.
+
+Not a page: Telegram setup (`POST /telegram/setup`, once, in Swagger) and the machine routes under `/hooks` (Telegram, the hourly tick, the signed WhatsApp link).
+
 ## Phases
 **Phase 1 — Foundation**
 - [x] Repos created
 - [x] `CLAUDE.md` and `plan.md`
 - [x] CI for both repos (checks only; frontend deploys itself on Vercel)
 - [x] Scaffold backend and frontend
-- [x] Swagger API docs on the backend (development only)
+- [x] Swagger API docs on the backend (now also in production, admins only)
 - [x] Neon database, Prisma schema, first migration
 - [x] Health check endpoint that reads from the database, safe server shutdown
 - [x] "Reset database" workflow to wipe test data (keeps the SUPER_ADMIN)
 - [x] "Full test" workflow: one click checks the live backend end to end
+- [x] Weekly database backup to R2 (last 8 kept) and a "Restore database" workflow
 
 **Phase 2 — Admin login and building**
 - [x] Create the first SUPER_ADMIN (manual workflow, only one can exist)
 - [x] Admin login (JWT in httpOnly cookie), roles
 - [x] SUPER_ADMIN adds and disables ADMINs
+- [x] Change own password (logs out other sessions), temporary password for an admin, "Reset super admin password" workflow
 - [x] Add floors and flats
 
 **Phase 3 — Tenants**
@@ -190,8 +232,13 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [x] Message text and WhatsApp link per tenant from the backend (monthly rent + waste + wifi with a "+ current bill" option, a bill on its own, receipt link)
 - [ ] "Send on WhatsApp", "Copy message" and "+ current bill" buttons on the admin pages (come with the frontend)
 
-**Phase 7 — Public website**
-- [ ] Start of frontend work: a blank home page that reads the backend health
+**Phase 7 — Website** (page order and endpoints in "Website pages (admin)")
+- [ ] Setup: `/api` rewrite to the backend, API helper, font, colors, layout, health on the home page
+- [ ] Login and change password (forced when the password must be changed)
+- [ ] Building, tenants and the tenant page (details, documents, move-out)
+- [ ] Rent page with payments, and the receipt page
+- [ ] Tenant messages and bills
+- [ ] Advance, income report, reminder settings, admins
 - [ ] Landing page with house photos and a Login button
 
 **Phase 8 — Tenant signup (later, if needed)**
@@ -202,16 +249,11 @@ The website and the receipt use the same colors, so they look like one brand. Th
 Phases 1–7 solve the real problem. Phase 8 is a bonus.
 
 ## Open items
-- Backend hosting is not chosen yet (free tiers sleep or change rules; check before deploying). Needed before first deploy, not before coding.
-- Buy `krvilla.com` before the first real deploy.
+- Buy `krvilla.com`, then move to the own domain (see "Website and login cookie"). The website works on its Vercel address until then.
+- After the first website deploy: check that the login limits see each phone's own IP through the `/api` rewrite.
 - Email provider for signup codes (phase 8), for example Resend.
 - Check whether Imo supports a prefilled message link.
 - Is the 5-floor limit enough? (It is a setting, so it can change.)
-- Admins cannot change their own password yet (add a change-password endpoint).
-- The "Reset database" workflow needs the four R2 values as GitHub Secrets too (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`), next to `DATABASE_URL`.
-- Telegram: make the bot with BotFather, then set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OWNER_CHAT_ID` and `CRON_SECRET` (32+ random characters) on Render, run `POST /api/v1/telegram/setup` once, and add `API_URL` and `CRON_SECRET` as GitHub Secrets for the hourly workflow.
-- Reminder settings page on the website (Swagger for now).
-- When the backend is deployed: set `JWT_SECRET` (long and random), `TRUST_PROXY_HOPS` (usually 1) and the four R2 values (`R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`) in the hosting settings.
 
 ## Later ideas (not planned)
 - NID auto-fill: read the NID photo with an AI vision API (Claude or Gemini) to fill the tenant's name, NID number, date of birth, parents' names and address, and let the admin check before saving. Put off because every NID would go to another company's server (privacy) and, with 10 flats and 2–3 new tenants a year, it saves about 30 seconds per tenant. Worth building if this ever becomes a product for other landlords.

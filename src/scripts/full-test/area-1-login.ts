@@ -1,8 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { ApiClient, expectOk, expectStatus } from "./api-client";
 import { check, need, startArea, step } from "./scoreboard";
 import type { TestState } from "./test-state";
 
-type Admin = { id: string; status: string };
+type Admin = { id: string; status: string; mustChangePassword: boolean };
 
 // 1. Login: wrong password, super admin, and a new ADMIN made for this test
 export async function testLogin(state: TestState, apiUrl: string, superAdminEmail: string, superAdminPassword: string) {
@@ -26,7 +27,7 @@ export async function testLogin(state: TestState, apiUrl: string, superAdminEmai
     check(response.body.role === "SUPER_ADMIN", `Expected role SUPER_ADMIN, got ${response.body.role}`);
   });
 
-  // An admin added by the super admin can log in straight away
+  // An admin added by the super admin can log in straight away, but must choose their own password first
   await step("Super admin adds a test admin", async () => {
     const response = await state.superAdmin.post<Admin>("/api/v1/admins", {
       name: "TEST Admin",
@@ -35,6 +36,7 @@ export async function testLogin(state: TestState, apiUrl: string, superAdminEmai
     });
     expectOk(response, "Adding an admin");
     check(response.body.status === "APPROVED", `A new admin should be APPROVED, got ${response.body.status}`);
+    check(response.body.mustChangePassword, "A new admin should have to change the password");
     state.adminId = response.body.id;
   });
 
@@ -45,6 +47,25 @@ export async function testLogin(state: TestState, apiUrl: string, superAdminEmai
     expectOk(response, "Admin login");
     check(response.body.role === "ADMIN", `Expected role ADMIN, got ${response.body.role}`);
     state.admin = admin;
+  });
+
+  await step("Admin must change the password before anything else", async () => {
+    const admin = need(state.admin, "the admin login");
+    expectStatus(await admin.get("/api/v1/tenancies"), 403, "Admin reading tenants before changing the password");
+  });
+
+  // The owner gets one Telegram note for this change ("TEST Admin changed their password")
+  await step("Admin changes the password", async () => {
+    const admin = need(state.admin, "the admin login");
+    const newPassword = randomBytes(24).toString("base64url");
+    const response = await admin.post<{ mustChangePassword: boolean }>("/api/v1/auth/change-password", {
+      currentPassword: state.adminPassword,
+      newPassword,
+    });
+    expectOk(response, "Changing the password");
+    state.adminPassword = newPassword;
+    check(!response.body.mustChangePassword, "After the change, mustChangePassword should be false");
+    expectOk(await admin.get("/api/v1/tenancies"), "Admin reading tenants after changing the password");
   });
 
   await step("Admin cannot manage admins (super admin only)", async () => {

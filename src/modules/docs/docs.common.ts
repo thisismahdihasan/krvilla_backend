@@ -9,7 +9,7 @@ export const errorResponseSchema = z
 const errorDescriptions = {
   400: "The request has wrong or missing fields",
   401: "Not logged in, or wrong login details",
-  403: "Logged in, but this role is not allowed",
+  403: "Logged in, but not allowed: wrong role, or the password must be changed first",
   404: "Not found",
   409: "This already exists, or it cannot be changed now",
   429: "Too many attempts",

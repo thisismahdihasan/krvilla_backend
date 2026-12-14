@@ -1,20 +1,26 @@
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  name         String
-  passwordHash String
-  role         UserRole
-  status       UserStatus @default(PENDING)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                 String     @id @default(cuid())
+  email              String     @unique
+  name               String
+  passwordHash       String
+  role               UserRole
+  status             UserStatus @default(PENDING)
+  // Goes up by one every time the password changes. A login cookie made before that stops working,
+  // so a password change logs the user out on every other phone and browser.
+  tokenVersion       Int        @default(0)
+  // Set when the super admin chose the password (a new admin, or a temporary password).
+  // The user must choose their own password before they can do anything else.
+  mustChangePassword Boolean    @default(false)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   // Set when a tenant signs up and the admin links them to their tenancy (phase 8)
-  tenancy         Tenancy?
-  recordedPayments RentPayment[] @relation("RecordedPayments")
-  voidedPayments   RentPayment[] @relation("VoidedPayments")
+  tenancy              Tenancy?
+  recordedPayments     RentPayment[]        @relation("RecordedPayments")
+  voidedPayments       RentPayment[]        @relation("VoidedPayments")
   recordedBillPayments UtilityBillPayment[] @relation("RecordedBillPayments")
   voidedBillPayments   UtilityBillPayment[] @relation("VoidedBillPayments")
-  auditLogs       AuditLog[]
+  auditLogs            AuditLog[]
 
   @@index([role, status])
 }

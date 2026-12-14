@@ -1,0 +1,49 @@
+name: Back up database
+
+# Every Friday at 11 PM Bangladesh time (17:00 UTC), and by hand (Actions tab, "Back up database", Run workflow).
+# Saves a full copy of the Neon database to the private R2 bucket, in the folder backups/weekly/,
+# keeps the newest 8 copies (about two months) and deletes older ones.
+# To bring a copy back, use the "Restore database" workflow.
+#
+# The repository is public, so this log shows only file names and sizes, never data or secrets.
+# Needs these GitHub Secrets: DATABASE_URL, R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET.
+on:
+  schedule:
+    - cron: "0 17 * * 5"
+  workflow_dispatch:
+
+# Never at the same time as "Apply migrations", "Reset database" or "Restore database"
+concurrency:
+  group: apply-migrations
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      # Must be the PostgreSQL version Neon runs (Neon project settings). Change both together.
+      PG_MAJOR: "18"
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      # R2 speaks the same language as Amazon S3, so the ready-made aws tool can talk to it
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      # Newer aws versions add checksums that R2 may refuse; send them only when required
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Hide database details in the log
+        run: bash .github/scripts/database-backup/hide-database-details.sh
+
+      - name: Install PostgreSQL tools
+        run: bash .github/scripts/database-backup/install-postgres-tools.sh
+
+      - name: Check the database version
+        run: bash .github/scripts/database-backup/check-server-version.sh
+
+      - name: Back up
+        run: bash .github/scripts/database-backup/backup.sh
