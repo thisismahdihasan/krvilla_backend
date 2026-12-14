@@ -1,15 +1,14 @@
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/app-error";
-import { dateOnlyFromDate } from "../../lib/date-only";
 import { thisMonthInDhaka, todayInDhaka } from "../../lib/dhaka-time";
 import { whatsappLink } from "../../lib/whatsapp";
-import { dueDateOf, monthOf, monthStart } from "../rent-charges/rent-charges.rules";
+import { monthOf, monthStart } from "../rent-charges/rent-charges.rules";
 import {
   findBillForMessage,
   findMonthMoney,
   findPaymentForMessage,
   findTenancyForMessage,
 } from "./tenant-messages.repository";
-import { monthlyItems, payByDay, totalOf, unpaidBill } from "./tenant-messages.rules";
+import { beforeDueDay, monthlyItems, totalOf, unpaidBill } from "./tenant-messages.rules";
 import { billMessageText, monthlyMessageText, receiptMessageText } from "./tenant-messages.text";
 import type { BillMessageQuery, MonthlyMessageQuery, ReceiptMessageQuery } from "./tenant-messages.validation";
 
@@ -52,8 +51,7 @@ export async function getMonthlyMessage(query: MonthlyMessageQuery) {
   }
 
   const total = totalOf(items);
-  const payBy = payByDay(items, dateOnlyFromDate(dueDateOf(month)), todayInDhaka());
-  const text = monthlyMessageText(language, tenantOf(tenancy), month, items, total, payBy);
+  const text = monthlyMessageText(language, tenantOf(tenancy), month, items, total, beforeDueDay(todayInDhaka()));
 
   return {
     tenancy: summaryOf(tenancy),
@@ -80,7 +78,14 @@ export async function getBillMessage(billId: string, query: BillMessageQuery) {
   }
 
   const month = monthOf(bill.month);
-  const text = billMessageText(language, tenantOf(bill.tenancy), month, bill.type, bill.amount);
+  const text = billMessageText(
+    language,
+    tenantOf(bill.tenancy),
+    month,
+    bill.type,
+    bill.amount,
+    beforeDueDay(todayInDhaka()),
+  );
 
   return {
     tenancy: summaryOf(bill.tenancy),

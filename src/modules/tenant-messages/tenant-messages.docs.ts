@@ -29,7 +29,8 @@ export function registerTenantMessagesDocs(registry: OpenAPIRegistry) {
       "The monthly message for a main tenant: rent, waste and wifi still unpaid for the month, together with the total. " +
       "Paid items are left out; wifi only shows when the tenant has a wifi bill. withElectricity=true adds every unpaid " +
       "electricity bill of the tenant, each with its own month (the paper bill comes a month late, so December's bill " +
-      "is entered in January as December). Asks to pay by the 10th while that day has not passed. " +
+      "is entered in January as December). Laid out like a small bill: bold header, greeting, a divider and the total in bold. " +
+      "Asks to pay by the 10th, or to pay soon once the 10th has passed. " +
       `${nothingIsSent} Bangla unless lang=EN. 409 when nothing is left to pay or the month was not generated yet.`,
     request: { query: monthlyMessageQuerySchema },
     responses: {
@@ -44,6 +45,7 @@ export function registerTenantMessagesDocs(registry: OpenAPIRegistry) {
     path: "/api/v1/messages/bills/{id}",
     summary:
       "A message for one unpaid utility bill, mostly the electricity bill once the paper bill arrives. " +
+      "Same layout as the monthly message, with the bill as its only line. " +
       `${nothingIsSent} Bangla unless lang=EN. 409 when the bill is paid or 0 taka.`,
     request: { params: billMessageParamsSchema, query: billMessageQuerySchema },
     responses: {

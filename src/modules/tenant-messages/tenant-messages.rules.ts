@@ -1,5 +1,5 @@
 import type { UtilityType } from "../../generated/prisma/enums";
-import { sumPaid } from "../rent-charges/rent-charges.rules";
+import { RENT_DUE_DAY, sumPaid } from "../rent-charges/rent-charges.rules";
 import { billStatus, findCurrentPayment } from "../utility-bills/utility-bills.rules";
 
 // Which amounts go into a tenant message, kept free of the database so they are easy to test.
@@ -73,9 +73,8 @@ export function totalOf(items: MessageItem[]): number {
   return items.reduce((total, item) => total + item.amount, 0);
 }
 
-// The "please pay by" day is the rent's due day, but only when the message asks for rent and that day has not passed.
-// Days are text like "2026-12-10", so comparing the text compares the days.
-export function payByDay(items: MessageItem[], dueDay: string, today: string): string | null {
-  const asksForRent = items.some((item) => item.type === "RENT");
-  return asksForRent && today <= dueDay ? dueDay : null;
+// The bill messages ask to pay by the 10th (the rent's due day). After the 10th that day has passed,
+// so they ask to pay soon instead. today is text like "2026-12-13".
+export function beforeDueDay(today: string): boolean {
+  return Number(today.slice(8, 10)) <= RENT_DUE_DAY;
 }

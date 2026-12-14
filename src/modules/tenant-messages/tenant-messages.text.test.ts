@@ -10,60 +10,89 @@ const items = [
 ];
 
 describe("monthlyMessageText", () => {
-  it("writes the English message with every line and the total", () => {
+  it("writes the English message with the header, every line, the divider and the total", () => {
     assert.equal(
-      monthlyMessageText("EN", karim, "2026-12", items, 9100, "2026-12-10"),
+      monthlyMessageText("EN", karim, "2026-12", items, 9100, true),
       [
-        "Karim,",
-        "K.R Villa, Flat 2A",
-        "Due for December 2026:",
+        "*K.R Villa*",
+        "Assalamu Alaikum, Karim.",
+        "December 2026 bill, Flat 2A:",
+        "",
         "Rent: Tk 8,500",
         "Waste bill: Tk 100",
-        "Wifi bill: Tk 500",
-        "Total: Tk 9,100",
-        "Please pay by 10 December 2026. Thank you.",
+        "Wifi: Tk 500",
+        "━━━━━━━━━━",
+        "*Total: Tk 9,100*",
+        "",
+        "Please pay by the 10th.",
+        "Thank you.",
+        "K.R Villa, Mobile: 01880230924",
       ].join("\n"),
     );
   });
 
   it("writes the Bangla message with the Bangla name and Bangla digits", () => {
-    const text = monthlyMessageText("BN", karim, "2026-12", items, 9100, "2026-12-10");
-    assert.ok(text.startsWith("করিম,\nকে.আর ভিলা, ফ্ল্যাট 2A\n"));
-    assert.ok(text.includes("৳ ৮,৫০০"));
-    assert.ok(text.includes("মোট: ৳ ৯,১০০"));
-    assert.ok(!/[0-9],[0-9]/.test(text), "amounts use Bangla digits");
+    assert.equal(
+      monthlyMessageText("BN", karim, "2026-12", items, 9100, true),
+      [
+        "*কে.আর ভিলা*",
+        "আসসালামু আলাইকুম, করিম ভাই।",
+        "ডিসেম্বর ২০২৬ মাসের বিল, ফ্ল্যাট 2A:",
+        "",
+        "ভাড়া: ৳ ৮,৫০০",
+        "ময়লার বিল: ৳ ১০০",
+        "ওয়াইফাই: ৳ ৫০০",
+        "━━━━━━━━━━",
+        "*মোট: ৳ ৯,১০০*",
+        "",
+        "অনুগ্রহ করে ১০ তারিখের মধ্যে পরিশোধ করুন।",
+        "ধন্যবাদ।",
+        "কে.আর ভিলা, মোবাইল: ০১৮৮০২৩০৯২৪",
+      ].join("\n"),
+    );
   });
 
-  it("shows each electricity bill with its own month", () => {
+  it("shows an electricity bill from another month with its own month", () => {
     const withElectricity = [
       ...items,
       { type: "ELECTRICITY" as const, month: "2026-11", amount: 1100 },
       { type: "ELECTRICITY" as const, month: "2026-12", amount: 1200 },
     ];
-    const english = monthlyMessageText("EN", karim, "2027-01", withElectricity, 11400, null);
-    assert.ok(english.includes("Electricity bill (November 2026): Tk 1,100\nElectricity bill (December 2026): Tk 1,200"));
-    assert.ok(english.includes("Total: Tk 11,400"));
-    const bangla = monthlyMessageText("BN", karim, "2027-01", withElectricity, 11400, null);
-    assert.ok(bangla.includes("বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০"));
+    const english = monthlyMessageText("EN", karim, "2026-12", withElectricity, 11400, true);
+    assert.ok(english.includes("Electricity bill (November 2026): Tk 1,100\nElectricity bill: Tk 1,200\n━━━━━━━━━━"));
+    assert.ok(english.includes("*Total: Tk 11,400*"));
+    const bangla = monthlyMessageText("BN", karim, "2027-01", withElectricity, 11400, true);
+    assert.ok(bangla.includes("বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০\nবিদ্যুৎ বিল (ডিসেম্বর ২০২৬): ৳ ১,২০০"));
   });
 
   it("uses the English name in Bangla when no Bangla name was saved", () => {
-    const text = monthlyMessageText("BN", { ...karim, nameBn: null }, "2026-12", items, 9100, null);
-    assert.ok(text.startsWith("Karim,\n"));
+    const text = monthlyMessageText("BN", { ...karim, nameBn: null }, "2026-12", items, 9100, true);
+    assert.ok(text.includes("\nআসসালামু আলাইকুম, Karim ভাই।\n"));
   });
 
-  it("has no total line for one item, and a plain closing without a due day", () => {
-    const text = monthlyMessageText("EN", karim, "2026-12", [{ type: "WASTE", month: "2026-12", amount: 100 }], 100, null);
-    assert.ok(!text.includes("Total"));
-    assert.ok(text.endsWith("Please pay. Thank you."));
+  it("asks to pay soon once the 10th has passed", () => {
+    assert.ok(monthlyMessageText("EN", karim, "2026-12", items, 9100, false).includes("\nPlease pay as soon as you can.\n"));
+    assert.ok(monthlyMessageText("BN", karim, "2026-12", items, 9100, false).includes("\nঅনুগ্রহ করে দ্রুত পরিশোধ করুন।\n"));
   });
 });
 
 describe("billMessageText", () => {
-  it("names the bill, the month and the amount", () => {
+  it("lays out one bill like the monthly message, with the bill as its only line", () => {
     assert.equal(
-      billMessageText("EN", karim, "2026-12", "ELECTRICITY", 1200),
-      "Karim,\nK.R Villa, Flat 2A\nElectricity bill for December 2026: Tk 1,200\nPlease pay. Thank you.",
+      billMessageText("EN", karim, "2026-12", "ELECTRICITY", 1200, false),
+      [
+        "*K.R Villa*",
+        "Assalamu Alaikum, Karim.",
+        "December 2026 bill, Flat 2A:",
+        "",
+        "Electricity bill: Tk 1,200",
+        "━━━━━━━━━━",
+        "*Total: Tk 1,200*",
+        "",
+        "Please pay as soon as you can.",
+        "Thank you.",
+        "K.R Villa, Mobile: 01880230924",
+      ].join("\n"),
     );
   });
 });
@@ -71,16 +100,29 @@ describe("billMessageText", () => {
 describe("receiptMessageText", () => {
   const link = "https://api.krvilla.com/api/v1/receipts/abc?lang=EN";
 
-  it("says the money was received and gives the receipt link on its own line", () => {
+  it("gives the amount received in bold and the receipt link on its own line, with no request to pay", () => {
     const text = receiptMessageText("EN", karim, "2026-12", { amount: 5000, fromAdvance: false, link });
     assert.equal(
       text,
-      `Karim,\nK.R Villa, Flat 2A\nReceived Tk 5,000 rent for December 2026.\nReceipt:\n${link}\nThank you.`,
+      [
+        "*K.R Villa*",
+        "Assalamu Alaikum, Karim.",
+        "December 2026 rent, Flat 2A:",
+        "",
+        "*Received: Tk 5,000*",
+        "━━━━━━━━━━",
+        "Receipt:",
+        link,
+        "",
+        "Thank you.",
+        "K.R Villa, Mobile: 01880230924",
+      ].join("\n"),
     );
+    assert.ok(!text.includes("Please pay"));
   });
 
   it("says the rent was adjusted from the advance for an advance payment", () => {
-    const text = receiptMessageText("EN", karim, "2026-12", { amount: 8500, fromAdvance: true, link });
-    assert.ok(text.includes("Tk 8,500 rent for December 2026 was adjusted from the advance."));
+    const text = receiptMessageText("BN", karim, "2026-12", { amount: 8500, fromAdvance: true, link });
+    assert.ok(text.includes("ডিসেম্বর ২০২৬ মাসের ভাড়া, ফ্ল্যাট 2A:\n\n*অগ্রিম থেকে সমন্বয়: ৳ ৮,৫০০*\n"));
   });
 });

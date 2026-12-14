@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { monthlyItems, payByDay, totalOf, unpaidBill, unpaidRent } from "./tenant-messages.rules";
+import { beforeDueDay, monthlyItems, totalOf, unpaidBill, unpaidRent } from "./tenant-messages.rules";
 
 const voided = new Date("2026-12-05T10:00:00.000Z");
 
@@ -93,16 +93,14 @@ describe("totalOf", () => {
   });
 });
 
-describe("payByDay", () => {
-  const rent = [{ type: "RENT" as const, month: "2026-12", amount: 8500 }];
-
-  it("is the due day while it has not passed", () => {
-    assert.equal(payByDay(rent, "2026-12-10", "2026-12-01"), "2026-12-10");
-    assert.equal(payByDay(rent, "2026-12-10", "2026-12-10"), "2026-12-10");
+describe("beforeDueDay", () => {
+  it("is true up to and on the 10th", () => {
+    assert.equal(beforeDueDay("2026-12-01"), true);
+    assert.equal(beforeDueDay("2026-12-10"), true);
   });
 
-  it("is null after the due day, or when the message has no rent", () => {
-    assert.equal(payByDay(rent, "2026-12-10", "2026-12-11"), null);
-    assert.equal(payByDay([{ type: "WASTE", month: "2026-12", amount: 100 }], "2026-12-10", "2026-12-01"), null);
+  it("is false after the 10th", () => {
+    assert.equal(beforeDueDay("2026-12-11"), false);
+    assert.equal(beforeDueDay("2027-01-18"), false);
   });
 });

@@ -47,11 +47,24 @@ const sendableSchema = {
   language: z.enum(["BN", "EN"]),
   text: z.string().meta({
     description: "The message, ready to send. The \"Copy message\" button for Imo copies this.",
-    example: "Karim,\nK.R Villa, Flat 2A\nDue for December 2026:\nRent: Tk 8,500\nWaste bill: Tk 100\nTotal: Tk 8,600\nPlease pay by 10 December 2026. Thank you.",
+    example: [
+      "*K.R Villa*",
+      "Assalamu Alaikum, Karim.",
+      "December 2026 bill, Flat 2A:",
+      "",
+      "Rent: Tk 8,500",
+      "Waste bill: Tk 100",
+      "━━━━━━━━━━",
+      "*Total: Tk 8,600*",
+      "",
+      "Please pay by the 10th.",
+      "Thank you.",
+      "K.R Villa, Mobile: 01880230924",
+    ].join("\n"),
   }),
   whatsappLink: z.string().meta({
     description: "wa.me link that opens WhatsApp with the tenant's number and this text. The admin taps Send.",
-    example: "https://wa.me/8801712345678?text=Karim%2C%0AK.R%20Villa%2C%20Flat%202A",
+    example: "https://wa.me/8801712345678?text=*K.R%20Villa*%0AAssalamu%20Alaikum%2C%20Karim.",
   }),
 };
 
