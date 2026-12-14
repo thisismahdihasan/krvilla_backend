@@ -65,7 +65,7 @@ export function tenantBlocks(digest: Digest): TenantBlock[] {
   return list.sort((first, second) => first.tenant.flatCode.localeCompare(second.tenant.flatCode));
 }
 
-// The same amount can come from two places (the month's message and "unpaid after the 10th"), so it is kept once
+// The same amount can come from two places (the month's message and "unpaid after the last day"), so it is kept once
 function addDebt(block: TenantBlock, debt: Debt) {
   const known = block.debts.some((existing) => existing.what === debt.what && existing.month === debt.month);
   if (!known) block.debts.push(debt);

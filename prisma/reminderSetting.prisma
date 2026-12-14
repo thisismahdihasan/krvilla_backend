@@ -8,11 +8,14 @@ model ReminderSetting {
   // Up to 3 "remind me later" buttons under the summary, like [{"kind":"AFTER_HOURS","hours":1},{"kind":"AT_HOUR","hour":16}]
   snoozeOptions Json @default("[{\"kind\":\"AFTER_HOURS\",\"hours\":1},{\"kind\":\"AT_HOUR\",\"hour\":16}]")
 
-  // Days of the month for the rent messages to tenants, and the day the bot says to phone those still unpaid
-  rentFirstDay    Int @default(1)
-  rentReminderDay Int @default(8)
-  rentOverdueDay  Int @default(13)
-  rentPhoneDay    Int @default(15)
+  // Rent: the bill goes on the 1st and is due by rentLastDay (3-20, only the super admin changes it).
+  // The other days are counted from it: reminder 2 days before, "time has passed" 3 days after,
+  // and 5 days after the bot says to phone those still unpaid. Each month keeps the last day its
+  // charges were made with (RentCharge.dueDate), so a change starts from the next month's bill.
+  rentLastDay            Int @default(8)
+  rentReminderDaysBefore Int @default(2)
+  rentOverdueDaysAfter   Int @default(3)
+  rentPhoneDaysAfter     Int @default(5)
 
   // Electricity: the tenant's last day is this many days before Palli Bidyut's last day,
   // and the reminder goes this many days before the tenant's last day

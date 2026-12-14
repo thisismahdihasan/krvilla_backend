@@ -4,8 +4,8 @@ import { dateFromDateOnly, dateOnlyFromDate } from "../../lib/date-only";
 // Rent rules, kept free of the database so they are easy to test.
 // Months are text like "2026-12" and days are text like "2026-12-13".
 
-// Rent is due by the 10th. From the 11th an unpaid month shows as overdue.
-export const RENT_DUE_DAY = 10;
+// Rent is due by the last day to pay, which the super admin sets (8 at first). Each month's charges keep
+// the last day they were made with, in dueDate. The day after it, an unpaid month shows as overdue.
 
 export type RentStatus = "PAID" | "PARTIAL" | "UNPAID" | "OVERDUE";
 
@@ -14,8 +14,9 @@ export function monthStart(month: string): Date {
   return dateFromDateOnly(`${month}-01`);
 }
 
-export function dueDateOf(month: string): Date {
-  return dateFromDateOnly(`${month}-${String(RENT_DUE_DAY).padStart(2, "0")}`);
+// The month's last day to pay as a date: month "2026-12" and day 8 give 2026-12-08
+export function dueDateOf(month: string, lastDay: number): Date {
+  return dateFromDateOnly(`${month}-${String(lastDay).padStart(2, "0")}`);
 }
 
 // A stored date back to month text: 2026-12-01 becomes "2026-12"

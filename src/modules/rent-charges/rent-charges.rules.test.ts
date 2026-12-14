@@ -16,9 +16,10 @@ import {
 } from "./rent-charges.rules";
 
 describe("month helpers", () => {
-  it("stores a month as its first day and is due on the 10th", () => {
+  it("stores a month as its first day and is due on the month's last day", () => {
     assert.equal(monthStart("2026-12").toISOString(), "2026-12-01T00:00:00.000Z");
-    assert.equal(dueDateOf("2026-12").toISOString(), "2026-12-10T00:00:00.000Z");
+    assert.equal(dueDateOf("2026-12", 10).toISOString(), "2026-12-10T00:00:00.000Z");
+    assert.equal(dueDateOf("2027-01", 8).toISOString(), "2027-01-08T00:00:00.000Z");
   });
 
   it("reads the month back from a stored date", () => {

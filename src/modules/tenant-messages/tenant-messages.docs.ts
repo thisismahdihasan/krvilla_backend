@@ -30,8 +30,9 @@ export function registerTenantMessagesDocs(registry: OpenAPIRegistry) {
       "Paid items are left out; wifi only shows when the tenant has a wifi bill. withElectricity=true adds every unpaid " +
       "electricity bill of the tenant, each with its own month (the paper bill comes a month late, so December's bill " +
       "is entered in January as December). Laid out like a small bill: bold header, greeting, a divider and the total in bold. " +
-      "Asks to pay by the 10th, or to pay soon once the 10th has passed. stage=REMINDER and stage=OVERDUE give the " +
-      "8th and 13th messages instead (the Telegram bot offers each one on its day). " +
+      "Asks to pay by the month's last day (as its rent was made with, 8 at first), or to pay soon once it has passed. " +
+      "stage=REMINDER and stage=OVERDUE give the reminder and the overdue message instead (the Telegram bot offers each " +
+      "one on its day). " +
       `${nothingIsSent} In the tenant's language unless lang is given. 409 when nothing is left to pay or the month was not generated yet.`,
     request: { query: monthlyMessageQuerySchema },
     responses: {

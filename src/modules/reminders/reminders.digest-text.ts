@@ -1,8 +1,6 @@
-import type { TenantMessageKind } from "../../generated/prisma/enums";
 import { daysBetween } from "../../lib/date-only";
 import { formatDay, formatDayMonth, formatMonth, formatTaka } from "../receipts/receipt-text";
-import { RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
-import type { Digest } from "./reminders.digest";
+import type { Digest, PendingMessage } from "./reminders.digest";
 import { type Debt, type TenantBlock, tenantBlocks } from "./reminders.digest-blocks";
 import { banglaNumber } from "./reminders.rules";
 
@@ -14,7 +12,7 @@ import { banglaNumber } from "./reminders.rules";
 //
 //   👤 1A — রহিম
 //   💰 ভাড়া ও বিল বাকি: ৳ ৪,৫০০
-//   📨 ১০ তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।
+//   📨 ৮ তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।
 //   🚪 বাসা ছাড়বেন ১৯ ডিসেম্বর (আর ৬ দিন বাকি)।
 //   🪧 এই ফ্ল্যাটের To-Let সাইন লাগান।
 //
@@ -29,17 +27,22 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// What the 📨 line asks to send, one per kind of message
-function messageLabel(kind: TenantMessageKind, month: string): string {
-  const monthText = formatMonth("BN", month);
-  const labels: Record<TenantMessageKind, string> = {
-    RENT_FIRST: `${monthText} মাসের বিল পাঠান`,
-    RENT_REMINDER: `ভাড়া দেওয়ার কথা মনে করান (শেষ দিন ${banglaNumber(RENT_DUE_DAY)} তারিখ)`,
-    RENT_OVERDUE: `${banglaNumber(RENT_DUE_DAY)} তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।`,
-    ELECTRICITY_NEW: `বিদ্যুৎ বিল পাঠান (${monthText})`,
-    ELECTRICITY_REMINDER: `বিদ্যুৎ বিল দেওয়ার কথা মনে করান (${monthText})`,
-  };
-  return labels[kind];
+// What the 📨 line asks to send, one per kind of message. A rent message names its month's last day.
+function messageLabel(message: PendingMessage): string {
+  const monthText = formatMonth("BN", message.month);
+  const lastDay = banglaNumber(message.rentLastDay ?? 0);
+  switch (message.target.kind) {
+    case "RENT_FIRST":
+      return `${monthText} মাসের বিল পাঠান`;
+    case "RENT_REMINDER":
+      return `ভাড়া দেওয়ার কথা মনে করান (শেষ দিন ${lastDay} তারিখ)`;
+    case "RENT_OVERDUE":
+      return `${lastDay} তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।`;
+    case "ELECTRICITY_NEW":
+      return `বিদ্যুৎ বিল পাঠান (${monthText})`;
+    case "ELECTRICITY_REMINDER":
+      return `বিদ্যুৎ বিল দেওয়ার কথা মনে করান (${monthText})`;
+  }
 }
 
 // This month's rent needs no month name; an older month and an electricity bill say which month
@@ -61,7 +64,7 @@ function moveOutLine(day: string, daysLeft: number): string {
 function tenantBlockLines(block: TenantBlock, thisMonth: string): string[] {
   const lines = [`<b>👤 ${block.tenant.flatCode} — ${escapeHtml(block.tenant.name)}</b>`];
   lines.push(...block.debts.map((debt) => debtLine(debt, thisMonth)));
-  lines.push(...block.messages.map((message) => `📨 ${messageLabel(message.target.kind, message.month)}`));
+  lines.push(...block.messages.map((message) => `📨 ${messageLabel(message)}`));
   if (block.phone) lines.push(`📞 বকেয়া বিলের জন্য ফোন করুন: ${block.tenant.phone}`);
   if (block.moveOut) lines.push(moveOutLine(block.moveOut.day, block.moveOut.daysLeft));
   if (block.toLetSign) {

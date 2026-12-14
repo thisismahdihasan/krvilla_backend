@@ -7,6 +7,7 @@ import {
   electricityStageOn,
   hourLabel,
   type ReminderSettings,
+  rentDaysOf,
   rentStageOn,
   snoozeLabel,
   snoozeUntil,
@@ -16,42 +17,70 @@ import {
 const defaults: ReminderSettings = {
   digestHour: 9,
   snoozeOptions: DEFAULT_SNOOZE_OPTIONS,
-  rentFirstDay: 1,
-  rentReminderDay: 8,
-  rentOverdueDay: 13,
-  rentPhoneDay: 15,
+  rentLastDay: 8,
+  rentReminderDaysBefore: 2,
+  rentOverdueDaysAfter: 3,
+  rentPhoneDaysAfter: 5,
   electricityTenantDaysBefore: 2,
   electricityReminderDaysBefore: 2,
 };
 
 describe("assertValidSettings", () => {
-  it("accepts the default days 1, 8, 13 and phone on the 15th", () => {
+  it("accepts the default: last day 8, reminder 2 days before, overdue 3 and phone 5 days after", () => {
     assert.doesNotThrow(() => assertValidSettings(defaults));
   });
 
-  it("refuses a reminder after the 10th, an overdue message before it, or a phone day before the overdue day", () => {
-    assert.throws(() => assertValidSettings({ ...defaults, rentReminderDay: 11 }), BadRequestError);
-    assert.throws(() => assertValidSettings({ ...defaults, rentOverdueDay: 10 }), BadRequestError);
-    assert.throws(() => assertValidSettings({ ...defaults, rentPhoneDay: 13 }), BadRequestError);
-    assert.throws(() => assertValidSettings({ ...defaults, rentFirstDay: 8 }), BadRequestError);
+  it("accepts a last day from the 3rd to the 20th", () => {
+    assert.doesNotThrow(() => assertValidSettings({ ...defaults, rentLastDay: 3 }));
+    assert.doesNotThrow(() => assertValidSettings({ ...defaults, rentLastDay: 20 }));
+  });
+
+  it("refuses a last day outside 3-20, a phone call before the overdue message, or a phone day after the 28th", () => {
+    assert.throws(() => assertValidSettings({ ...defaults, rentLastDay: 2 }), BadRequestError);
+    assert.throws(() => assertValidSettings({ ...defaults, rentLastDay: 21 }), BadRequestError);
+    assert.throws(() => assertValidSettings({ ...defaults, rentPhoneDaysAfter: 3 }), BadRequestError);
+    assert.throws(() => assertValidSettings({ ...defaults, rentLastDay: 20, rentPhoneDaysAfter: 9 }), BadRequestError);
+  });
+});
+
+describe("rentDaysOf", () => {
+  it("counts the days from the month's last day", () => {
+    assert.deepEqual(rentDaysOf(8, defaults), { lastDay: 8, reminderDay: 6, overdueDay: 11, phoneDay: 13 });
+    assert.deepEqual(rentDaysOf(10, defaults), { lastDay: 10, reminderDay: 8, overdueDay: 13, phoneDay: 15 });
+    assert.deepEqual(rentDaysOf(15, defaults), { lastDay: 15, reminderDay: 13, overdueDay: 18, phoneDay: 20 });
+  });
+
+  it("leaves the reminder out when it would fall on the 1st, the bill's own day", () => {
+    assert.equal(rentDaysOf(3, defaults).reminderDay, null);
+    assert.equal(rentDaysOf(4, defaults).reminderDay, 2);
   });
 });
 
 describe("rentStageOn", () => {
+  const days = rentDaysOf(8, defaults);
+
   it("offers each message from its day until the next one starts", () => {
-    assert.equal(rentStageOn(1, defaults), "RENT_FIRST");
-    assert.equal(rentStageOn(7, defaults), "RENT_FIRST");
-    assert.equal(rentStageOn(8, defaults), "RENT_REMINDER");
-    assert.equal(rentStageOn(10, defaults), "RENT_REMINDER");
-    assert.equal(rentStageOn(13, defaults), "RENT_OVERDUE");
-    assert.equal(rentStageOn(14, defaults), "RENT_OVERDUE");
+    assert.equal(rentStageOn(1, days), "RENT_FIRST");
+    assert.equal(rentStageOn(5, days), "RENT_FIRST");
+    assert.equal(rentStageOn(6, days), "RENT_REMINDER");
+    assert.equal(rentStageOn(8, days), "RENT_REMINDER");
+    assert.equal(rentStageOn(11, days), "RENT_OVERDUE");
+    assert.equal(rentStageOn(12, days), "RENT_OVERDUE");
   });
 
-  it("offers nothing on the 11th and 12th, and nothing from the phone day", () => {
-    assert.equal(rentStageOn(11, defaults), null);
-    assert.equal(rentStageOn(12, defaults), null);
-    assert.equal(rentStageOn(15, defaults), null);
-    assert.equal(rentStageOn(28, defaults), null);
+  it("offers nothing between the last day and the overdue day, and nothing from the phone day", () => {
+    assert.equal(rentStageOn(9, days), null);
+    assert.equal(rentStageOn(10, days), null);
+    assert.equal(rentStageOn(13, days), null);
+    assert.equal(rentStageOn(28, days), null);
+  });
+
+  it("keeps offering the bill up to the last day when there is no reminder", () => {
+    const early = rentDaysOf(3, defaults);
+    assert.equal(rentStageOn(1, early), "RENT_FIRST");
+    assert.equal(rentStageOn(3, early), "RENT_FIRST");
+    assert.equal(rentStageOn(6, early), "RENT_OVERDUE");
+    assert.equal(rentStageOn(8, early), null);
   });
 });
 

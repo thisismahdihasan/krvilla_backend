@@ -9,10 +9,10 @@ import { buildMonthSummary, monthSummaryText } from "./reminders.summary";
 const settings: ReminderSettings = {
   digestHour: 9,
   snoozeOptions: DEFAULT_SNOOZE_OPTIONS,
-  rentFirstDay: 1,
-  rentReminderDay: 8,
-  rentOverdueDay: 13,
-  rentPhoneDay: 15,
+  rentLastDay: 8,
+  rentReminderDaysBefore: 2,
+  rentOverdueDaysAfter: 3,
+  rentPhoneDaysAfter: 5,
   electricityTenantDaysBefore: 2,
   electricityReminderDaysBefore: 2,
 };
@@ -30,7 +30,7 @@ const karim: DigestTenant = {
   electricityBillId: "55021",
 };
 
-const decemberRent = { tenancyId: "karim", month: "2026-12", amountDue: 8500, payments: [] };
+const decemberRent = { tenancyId: "karim", month: "2026-12", lastDay: "2026-12-08", amountDue: 8500, payments: [] };
 const decemberWaste: DigestBill = {
   id: "waste-dec",
   tenancyId: "karim",
@@ -81,14 +81,40 @@ describe("buildDigest: rent", () => {
     assert.ok(isDigestEmpty(digest));
   });
 
-  it("lists unpaid rent after the 10th and offers the 13th message", () => {
-    const digest = buildDigest(data(), settings, "2026-12-13", false);
-    assert.equal(digest.unpaidRent[0]?.amount, 8600);
-    assert.equal(digest.messages[0]?.target.kind, "RENT_OVERDUE");
+  it("offers the reminder from 2 days before the last day (the 6th)", () => {
+    const kind = (today: string) => buildDigest(data(), settings, today, false).messages[0]?.target.kind;
+    assert.equal(kind("2026-12-05"), "RENT_FIRST");
+    assert.equal(kind("2026-12-06"), "RENT_REMINDER");
+    assert.equal(kind("2026-12-08"), "RENT_REMINDER");
   });
 
-  it("says to phone from the 15th, with no more messages", () => {
-    const digest = buildDigest(data(), settings, "2026-12-15", false);
+  it("lists unpaid rent after the last day and offers the overdue message on the 11th", () => {
+    const digest = buildDigest(data(), settings, "2026-12-11", false);
+    assert.equal(digest.unpaidRent[0]?.amount, 8600);
+    assert.equal(digest.messages[0]?.target.kind, "RENT_OVERDUE");
+    assert.equal(digest.messages[0]?.rentLastDay, 8);
+  });
+
+  it("keeps the last day the month's bill gave, even after the setting changed", () => {
+    const toldTenth = { ...decemberRent, lastDay: "2026-12-10" };
+    const kind = (today: string) =>
+      buildDigest(data({ charges: [toldTenth] }), settings, today, false).messages[0]?.target.kind;
+    assert.equal(kind("2026-12-09"), "RENT_REMINDER");
+    assert.equal(kind("2026-12-13"), "RENT_OVERDUE");
+    assert.equal(buildDigest(data({ charges: [toldTenth] }), settings, "2026-12-15", false).phoneCalls.length, 1);
+  });
+
+  it("skips the reminder when the last day is the 3rd, and offers the bill until then", () => {
+    const early = { ...decemberRent, lastDay: "2026-12-03" };
+    const kind = (today: string) =>
+      buildDigest(data({ charges: [early] }), settings, today, false).messages[0]?.target.kind;
+    assert.equal(kind("2026-12-03"), "RENT_FIRST");
+    assert.equal(kind("2026-12-05"), undefined);
+    assert.equal(kind("2026-12-06"), "RENT_OVERDUE");
+  });
+
+  it("says to phone from 5 days after the last day (the 13th), with no more messages", () => {
+    const digest = buildDigest(data(), settings, "2026-12-13", false);
     assert.equal(digest.messages.length, 0);
     assert.equal(digest.unpaidRent.length, 0);
     assert.deepEqual(digest.phoneCalls.map((call) => [call.what, call.month, call.amount]), [["RENT", "2026-12", 8600]]);
@@ -157,7 +183,7 @@ describe("digest words", () => {
         "",
         "<b>👤 2A — করিম</b>",
         "💰 ভাড়া ও বিল বাকি: ৳ ৮,৬০০",
-        "📨 ভাড়া দেওয়ার কথা মনে করান (শেষ দিন ১০ তারিখ)",
+        "📨 ভাড়া দেওয়ার কথা মনে করান (শেষ দিন ৮ তারিখ)",
       ].join("\n"),
     );
     assert.deepEqual(buttonTexts(digest), [
@@ -167,10 +193,10 @@ describe("digest words", () => {
     ]);
   });
 
-  it("on the 13th gives the unpaid amount once, not again in its own list", () => {
-    const text = digestText(buildDigest(data(), settings, "2026-12-13", false));
+  it("on the 11th gives the unpaid amount once, not again in its own list", () => {
+    const text = digestText(buildDigest(data(), settings, "2026-12-11", false));
     assert.equal(text.match(/৮,৬০০/g)?.length, 1);
-    assert.ok(text.includes("📨 ১০ তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।"));
+    assert.ok(text.includes("📨 ৮ তারিখ পার হয়েছে। বকেয়া ভাড়ার মেসেজ পাঠান।"));
   });
 
   it("names rent and electricity apart when one tenant has both messages on the same day", () => {

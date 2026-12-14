@@ -12,7 +12,7 @@ const items = [
 describe("monthlyMessageText", () => {
   it("writes the English message with the header, every line, the divider and the total", () => {
     assert.equal(
-      monthlyMessageText("EN", karim, "2026-12", items, 9100, true),
+      monthlyMessageText("EN", karim, "2026-12", items, 9100, 8),
       [
         "*K.R Villa*",
         "Dear Karim,",
@@ -25,7 +25,7 @@ describe("monthlyMessageText", () => {
         "━━━━━━━━━━",
         "*Total: Tk 9,100*",
         "",
-        "Please make the payment by the 10th.",
+        "Please make the payment by the 8th.",
         "",
         "Thank you.",
         "K.R Villa | 01880230924",
@@ -35,7 +35,7 @@ describe("monthlyMessageText", () => {
 
   it("writes the Bangla message with the Bangla name and Bangla digits", () => {
     assert.equal(
-      monthlyMessageText("BN", karim, "2026-12", items, 9100, true),
+      monthlyMessageText("BN", karim, "2026-12", items, 9100, 8),
       [
         "*কে.আর ভিলা*",
         "আসসালামু আলাইকুম, করিম ভাই।",
@@ -48,7 +48,7 @@ describe("monthlyMessageText", () => {
         "━━━━━━━━━━",
         "*মোট: ৳ ৯,১০০*",
         "",
-        "১০ তারিখের মধ্যে বিলটা দিয়ে দেবেন।",
+        "৮ তারিখের মধ্যে বিলটা দিয়ে দেবেন।",
         "",
         "ধন্যবাদ।",
         "কে.আর ভিলা | 01880230924",
@@ -62,32 +62,32 @@ describe("monthlyMessageText", () => {
       { type: "ELECTRICITY" as const, month: "2026-11", amount: 1100 },
       { type: "ELECTRICITY" as const, month: "2026-12", amount: 1200 },
     ];
-    const english = monthlyMessageText("EN", karim, "2026-12", withElectricity, 11400, true);
+    const english = monthlyMessageText("EN", karim, "2026-12", withElectricity, 11400, 8);
     assert.ok(english.includes("Electricity (November 2026): Tk 1,100\nElectricity: Tk 1,200\n━━━━━━━━━━"));
     assert.ok(english.includes("*Total: Tk 11,400*"));
-    const bangla = monthlyMessageText("BN", karim, "2027-01", withElectricity, 11400, true);
+    const bangla = monthlyMessageText("BN", karim, "2027-01", withElectricity, 11400, 8);
     assert.ok(bangla.includes("বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০\nবিদ্যুৎ বিল (ডিসেম্বর ২০২৬): ৳ ১,২০০"));
   });
 
   it("uses the English name in Bangla when no Bangla name was saved", () => {
-    const text = monthlyMessageText("BN", { ...karim, nameBn: null }, "2026-12", items, 9100, true);
+    const text = monthlyMessageText("BN", { ...karim, nameBn: null }, "2026-12", items, 9100, 8);
     assert.ok(text.includes("\nআসসালামু আলাইকুম, Karim ভাই।\n"));
   });
 
   it("greets a woman with আপু, and with the salam alone (no name) when no gender is saved", () => {
     const salma = { nameEn: "Salma", nameBn: "সালমা", gender: "FEMALE" as const, flatCode: "3B" };
-    assert.ok(monthlyMessageText("BN", salma, "2026-12", items, 9100, true).includes("\nআসসালামু আলাইকুম, সালমা আপু।\n"));
-    const noGender = monthlyMessageText("BN", { ...karim, gender: null }, "2026-12", items, 9100, true);
+    assert.ok(monthlyMessageText("BN", salma, "2026-12", items, 9100, 8).includes("\nআসসালামু আলাইকুম, সালমা আপু।\n"));
+    const noGender = monthlyMessageText("BN", { ...karim, gender: null }, "2026-12", items, 9100, 8);
     assert.ok(noGender.startsWith("*কে.আর ভিলা*\nআসসালামু আলাইকুম।\n\n"));
     assert.ok(!noGender.includes("করিম"));
-    assert.ok(monthlyMessageText("EN", salma, "2026-12", items, 9100, true).includes("\nDear Salma,\n"));
-    assert.ok(monthlyMessageText("EN", { ...salma, gender: null }, "2026-12", items, 9100, true).includes("\nDear Salma,\n"));
+    assert.ok(monthlyMessageText("EN", salma, "2026-12", items, 9100, 8).includes("\nDear Salma,\n"));
+    assert.ok(monthlyMessageText("EN", { ...salma, gender: null }, "2026-12", items, 9100, 8).includes("\nDear Salma,\n"));
   });
 
-  it("asks to pay soon once the 10th has passed", () => {
-    const english = monthlyMessageText("EN", karim, "2026-12", items, 9100, false);
+  it("asks to pay soon once the last day has passed", () => {
+    const english = monthlyMessageText("EN", karim, "2026-12", items, 9100, null);
     assert.ok(english.includes("\nPlease make the payment as soon as possible.\n"));
-    const bangla = monthlyMessageText("BN", karim, "2026-12", items, 9100, false);
+    const bangla = monthlyMessageText("BN", karim, "2026-12", items, 9100, null);
     assert.ok(bangla.includes("\nবিলটা যত তাড়াতাড়ি সম্ভব দিয়ে দেবেন।\n"));
   });
 });
@@ -95,7 +95,7 @@ describe("monthlyMessageText", () => {
 describe("billMessageText", () => {
   it("lays out one bill like the monthly message, with the bill as its only line", () => {
     assert.equal(
-      billMessageText("EN", karim, "2026-12", "ELECTRICITY", 1200, false),
+      billMessageText("EN", karim, "2026-12", "ELECTRICITY", 1200, null),
       [
         "*K.R Villa*",
         "Dear Karim,",

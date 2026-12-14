@@ -19,7 +19,8 @@ export function registerRemindersDocs(registry: OpenAPIRegistry) {
     path: "/api/v1/reminders/settings",
     summary:
       "The reminder settings: the hour of the daily Telegram message (Dhaka time), the snooze buttons, " +
-      "the days of the tenant messages (bill on the 1st, reminder on the 8th, overdue on the 13th, phone on the 15th) " +
+      "the rent days (bill on the 1st, last day to pay 8 at first, reminder 2 days before it, overdue message 3 days " +
+      "after it, phone call 5 days after it; rentDays shows the days these give) " +
       "and the electricity days (tenant's last day = Palli Bidyut's last date minus N days; reminder M days before that).",
     responses: {
       200: { description: "The settings", content: json(reminderSettingsSchema) },
@@ -32,8 +33,10 @@ export function registerRemindersDocs(registry: OpenAPIRegistry) {
     method: "patch",
     path: "/api/v1/reminders/settings",
     summary:
-      "Change any of the reminder settings. Send only what changes. The days must stay in order: " +
-      "bill day < reminder day <= 10 < overdue day < phone day <= 28. Up to 3 snooze buttons: " +
+      "Change any of the reminder settings. Send only what changes. Only the super admin can change the rent days. " +
+      "The last day to pay is 3-20, the phone call must come after the overdue message and by the 28th. " +
+      "A month whose rent is already made keeps its own last day; a new last day starts from the next month's bill. " +
+      "Up to 3 snooze buttons: " +
       '{"kind":"AFTER_HOURS","hours":1} gives "১ ঘণ্টা পর", {"kind":"AT_HOUR","hour":16} gives "বিকাল ৪টায়".',
     request: { body: { content: json(updateSettingsBodySchema) } },
     responses: {

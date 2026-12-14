@@ -1,5 +1,4 @@
 import type { Gender, ReceiptLanguage, UtilityType } from "../../generated/prisma/enums";
-import { RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
 import { formatMonth, formatTaka, RECEIPT_WORDS } from "../receipts/receipt-text";
 import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
 
@@ -19,7 +18,7 @@ import type { MessageItem, MessageItemType } from "./tenant-messages.rules";
 //   ━━━━━━━━━━
 //   *মোট: ৳ ৯,৭০০*
 //
-//   ১০ তারিখের মধ্যে বিলটা দিয়ে দেবেন।
+//   ৮ তারিখের মধ্যে বিলটা দিয়ে দেবেন।
 //
 //   ধন্যবাদ।
 //   কে.আর ভিলা | 01880230924               <- English digits, so WhatsApp lets the tenant tap to call
@@ -108,12 +107,12 @@ export function monthAndFlat(language: ReceiptLanguage, month: string, flatCode:
   return WORDS[language].heading(formatMonth(language, month), flatCode);
 }
 
-// The due day as it is written in the message. BN: "১০", EN: "10th"
-function dueDayText(language: ReceiptLanguage): string {
+// The last day to pay as it is written in the message. BN: "৮", EN: "8th"
+function dueDayText(language: ReceiptLanguage, day: number): string {
   if (language === "BN") {
-    return new Intl.NumberFormat("bn-BD").format(RENT_DUE_DAY);
+    return new Intl.NumberFormat("bn-BD").format(day);
   }
-  return englishOrdinal(RENT_DUE_DAY);
+  return englishOrdinal(day);
 }
 
 // 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st
@@ -136,15 +135,15 @@ export function itemLabel(language: ReceiptLanguage, item: MessageItem, messageM
 }
 
 // Rent, waste and wifi (and unpaid electricity bills when asked for) still unpaid for the month, with the total.
-// month is text like "2026-12". beforeDueDay says whether the 10th has not passed yet:
-// then the message asks to pay by the 10th, otherwise to pay soon.
+// month is text like "2026-12". payByDay is the month's last day to pay (like 8) while it has not passed:
+// then the message asks to pay by that day. Once it has passed it is null, and the message asks to pay soon.
 export function monthlyMessageText(
   language: ReceiptLanguage,
   tenant: MessageTenant,
   month: string,
   items: MessageItem[],
   total: number,
-  beforeDueDay: boolean,
+  payByDay: number | null,
 ): string {
   const words = WORDS[language];
   return [
@@ -153,7 +152,7 @@ export function monthlyMessageText(
     DIVIDER,
     bold(`${words.total}: ${formatTaka(language, total)}`),
     "",
-    beforeDueDay ? words.payBy(dueDayText(language)) : words.paySoon,
+    payByDay !== null ? words.payBy(dueDayText(language, payByDay)) : words.paySoon,
     ...closing(language),
   ].join("\n");
 }
@@ -166,9 +165,9 @@ export function billMessageText(
   month: string,
   type: UtilityType,
   amount: number,
-  beforeDueDay: boolean,
+  payByDay: number | null,
 ): string {
-  return monthlyMessageText(language, tenant, month, [{ type, month, amount }], amount, beforeDueDay);
+  return monthlyMessageText(language, tenant, month, [{ type, month, amount }], amount, payByDay);
 }
 
 // After a rent payment: the amount and the receipt link. No "please pay" line, because it was paid.

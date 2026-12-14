@@ -28,7 +28,11 @@ export async function loadDigestData(today: string): Promise<DigestData> {
       toLetPosted: row.toLetPosted,
       electricityBillId: row.flat.electricityBillId,
     })),
-    charges: rows.charges.map((row) => ({ ...row, month: monthOf(row.month) })),
+    charges: rows.charges.map(({ dueDate, ...row }) => ({
+      ...row,
+      month: monthOf(row.month),
+      lastDay: dateOnlyFromDate(dueDate),
+    })),
     bills: rows.bills.map((row) => ({
       ...row,
       month: monthOf(row.month),

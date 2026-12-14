@@ -68,6 +68,12 @@ export async function findChargedTenancyIds(month: Date) {
   return new Set(rows.map((row) => row.tenancyId));
 }
 
+// The last day to pay already given to a month's charges, if any were made
+export async function findMonthDueDate(month: Date): Promise<Date | null> {
+  const charge = await prisma.rentCharge.findFirst({ where: { month }, select: { dueDate: true } });
+  return charge?.dueDate ?? null;
+}
+
 // All new charges and their audit rows are saved together or not at all
 export function createChargesWithAudit(actorId: string, charges: NewCharge[]) {
   return prisma.$transaction(async (tx) => {

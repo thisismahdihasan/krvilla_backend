@@ -17,14 +17,15 @@ import {
 // The follow-up messages: a friendly reminder before the last day, and a polite but firm one after it,
 // and the two electricity messages. The first message of the month and the receipt are in tenant-messages.text.ts.
 //
-// Reminder (8th):                             Overdue (13th):
+// With the last day on the 8th:
+// Reminder (6th):                             Overdue (11th):
 //   ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A                  ডিসেম্বর ২০২৬ | ফ্ল্যাট 2A
 //
-//   এই মাসের বিলটা একটু মনে করিয়ে দিচ্ছি।      বিল দেওয়ার শেষ দিন ছিল ১০ ডিসেম্বর। এখনো বিলটা বাকি আছে।
+//   এই মাসের বিলটা একটু মনে করিয়ে দিচ্ছি।      বিল দেওয়ার শেষ দিন ছিল ৮ ডিসেম্বর। এখনো বিলটা বাকি আছে।
 //
 //   ...items, *মোট বাকি*...                     ...items, *মোট বাকি*...
 //
-//   বিল দেওয়ার শেষ দিন ১০ ডিসেম্বর।           বিলটা আর দেরি না করে দিয়ে দেবেন।
+//   বিল দেওয়ার শেষ দিন ৮ ডিসেম্বর।            বিলটা আর দেরি না করে দিয়ে দেবেন।
 //   আর ২ দিন বাকি।                              কোনো অসুবিধা থাকলে আমাকে জানাবেন।
 
 type StageWords = {
@@ -98,7 +99,7 @@ export function rentLastDayLine(language: ReceiptLanguage, lastDay: string, toda
   return words.rentLastDayIn(lastDayText, numberText(language, daysLeft), daysLeft);
 }
 
-// The 8th: a friendly reminder of the month's bill, with the days left until the last day (the 10th)
+// A friendly reminder a few days before the last day (the 6th when it is the 8th), with the days left
 export function rentReminderText(
   language: ReceiptLanguage,
   tenant: MessageTenant,
@@ -122,7 +123,8 @@ export function rentReminderText(
   ].join("\n");
 }
 
-// The 13th: the last day has passed. Polite, but it asks to pay without more delay and to say if there is a problem.
+// A few days after the last day (the 11th when it is the 8th). Polite, but it asks to pay without more delay
+// and to say if there is a problem.
 export function rentOverdueText(
   language: ReceiptLanguage,
   tenant: MessageTenant,

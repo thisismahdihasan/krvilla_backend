@@ -1,7 +1,6 @@
 import { BadRequestError } from "../../lib/app-error";
 import { addDays } from "../../lib/date-only";
 import { dhakaMoment } from "../../lib/dhaka-time";
-import { RENT_DUE_DAY } from "../rent-charges/rent-charges.rules";
 
 // The reminder settings and the rules built on them, kept free of the database so they are easy to test.
 // Days are text like "2026-12-14", months like "2026-12".
@@ -14,11 +13,13 @@ export type ReminderSettings = {
   // The hour (0-23, Dhaka time) the daily message is sent
   digestHour: number;
   snoozeOptions: SnoozeOption[];
-  // The days of the month for the rent messages to tenants, and the day the bot says to phone instead
-  rentFirstDay: number;
-  rentReminderDay: number;
-  rentOverdueDay: number;
-  rentPhoneDay: number;
+  // Rent: the bill goes on the 1st and has to be paid by rentLastDay (only the super admin changes it).
+  // The other days are counted from the last day: the reminder before it, the "time has passed"
+  // message and the phone call after it.
+  rentLastDay: number;
+  rentReminderDaysBefore: number;
+  rentOverdueDaysAfter: number;
+  rentPhoneDaysAfter: number;
   // Electricity: the tenant's last day is this many days before Palli Bidyut's last date,
   // and the reminder goes this many days before the tenant's last day
   electricityTenantDaysBefore: number;
@@ -32,26 +33,43 @@ export const DEFAULT_SNOOZE_OPTIONS: SnoozeOption[] = [
 
 export const MAX_SNOOZE_OPTIONS = 3;
 
-// The order of the rent days must make sense: the first message and the reminder come before the last day
-// to pay (the 10th), the "time has passed" message after it, and the phone call last.
+// The last day to pay can be from the 3rd to the 20th, and every rent day must fall by the 28th,
+// because February has no 29th in most years
+export const RENT_LAST_DAY_MIN = 3;
+export const RENT_LAST_DAY_MAX = 20;
+const LATEST_DAY = 28;
+
+// The order of the rent days must make sense: the "time has passed" message after the last day,
+// and the phone call after that, still inside the month
 export function assertValidSettings(settings: ReminderSettings) {
-  const { rentFirstDay, rentReminderDay, rentOverdueDay, rentPhoneDay } = settings;
+  const { rentLastDay, rentOverdueDaysAfter, rentPhoneDaysAfter } = settings;
   const problems: string[] = [];
-  if (!(rentFirstDay >= 1 && rentFirstDay < rentReminderDay)) {
-    problems.push("rentFirstDay must be at least 1 and before rentReminderDay");
+  if (rentLastDay < RENT_LAST_DAY_MIN || rentLastDay > RENT_LAST_DAY_MAX) {
+    problems.push(`rentLastDay must be from ${RENT_LAST_DAY_MIN} to ${RENT_LAST_DAY_MAX}`);
   }
-  if (rentReminderDay > RENT_DUE_DAY) {
-    problems.push(`rentReminderDay must be on or before the ${RENT_DUE_DAY}th, the last day to pay`);
+  if (rentPhoneDaysAfter <= rentOverdueDaysAfter) {
+    problems.push("rentPhoneDaysAfter must be more than rentOverdueDaysAfter");
   }
-  if (rentOverdueDay <= RENT_DUE_DAY) {
-    problems.push(`rentOverdueDay must be after the ${RENT_DUE_DAY}th, the last day to pay`);
-  }
-  if (!(rentPhoneDay > rentOverdueDay && rentPhoneDay <= 28)) {
-    problems.push("rentPhoneDay must be after rentOverdueDay and at most 28");
+  if (rentLastDay + rentPhoneDaysAfter > LATEST_DAY) {
+    problems.push(`The phone day (rentLastDay + rentPhoneDaysAfter) must be on or before the ${LATEST_DAY}th`);
   }
   if (problems.length > 0) {
     throw new BadRequestError(problems.join(". "));
   }
+}
+
+// The rent days of one month, counted from that month's last day to pay (8 gives 6, 11 and 13).
+// reminderDay is null when it would fall on the 1st or before: the bill on the 1st already says the last day.
+export type RentDays = { lastDay: number; reminderDay: number | null; overdueDay: number; phoneDay: number };
+
+export function rentDaysOf(lastDay: number, settings: ReminderSettings): RentDays {
+  const reminderDay = lastDay - settings.rentReminderDaysBefore;
+  return {
+    lastDay,
+    reminderDay: reminderDay > 1 ? reminderDay : null,
+    overdueDay: Math.min(lastDay + settings.rentOverdueDaysAfter, LATEST_DAY),
+    phoneDay: Math.min(lastDay + settings.rentPhoneDaysAfter, LATEST_DAY),
+  };
 }
 
 // The tenant's last day to pay an electricity bill: a few days before Palli Bidyut's own last date,
@@ -63,12 +81,13 @@ export function tenantDeadlineOf(palliBidyutLastDate: string, daysBefore: number
 export type RentStage = "RENT_FIRST" | "RENT_REMINDER" | "RENT_OVERDUE";
 
 // Which rent message is due on this day of the month, if any. Each one stays on offer until the next one
-// starts, so a missed day is not lost. Between the 10th and the overdue day nothing new is offered:
-// the reminder counts down to the 10th, and the "time has passed" message has its own day.
-export function rentStageOn(dayOfMonth: number, settings: ReminderSettings): RentStage | null {
-  if (dayOfMonth >= settings.rentFirstDay && dayOfMonth < settings.rentReminderDay) return "RENT_FIRST";
-  if (dayOfMonth >= settings.rentReminderDay && dayOfMonth <= RENT_DUE_DAY) return "RENT_REMINDER";
-  if (dayOfMonth >= settings.rentOverdueDay && dayOfMonth < settings.rentPhoneDay) return "RENT_OVERDUE";
+// starts, so a missed day is not lost. Between the last day and the overdue day nothing new is offered:
+// the reminder counts down to the last day, and the "time has passed" message has its own day.
+export function rentStageOn(dayOfMonth: number, days: RentDays): RentStage | null {
+  const { lastDay, reminderDay, overdueDay, phoneDay } = days;
+  if (reminderDay !== null && dayOfMonth >= reminderDay && dayOfMonth <= lastDay) return "RENT_REMINDER";
+  if (dayOfMonth <= lastDay) return "RENT_FIRST";
+  if (dayOfMonth >= overdueDay && dayOfMonth < phoneDay) return "RENT_OVERDUE";
   return null;
 }
 
