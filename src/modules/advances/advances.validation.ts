@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  monthSchema,
-  rentChargeSummarySchema,
-  rentPaymentSchema,
-} from "../rent-charges/rent-charges.validation";
+import { monthSchema } from "../../lib/month-schema";
+import { rentChargeSummarySchema, rentPaymentSchema } from "../rent-charges/rent-charges.validation";
 
 const daySchema = z.iso.date().meta({ example: "2026-12-01" });
 const timestampSchema = z.date().meta({ type: "string", format: "date-time" });
