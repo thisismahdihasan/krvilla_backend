@@ -36,56 +36,65 @@ describe("monthlyItems", () => {
   const charge = { amountDue: 8500, payments: [] };
   const waste = { type: "WASTE" as const, amount: 100, payments: [] };
   const wifi = { type: "WIFI" as const, amount: 500, payments: [] };
-  const electricity = { type: "ELECTRICITY" as const, amount: 1200, payments: [] };
+  const november = { type: "ELECTRICITY" as const, month: "2026-11", amount: 1100, payments: [] };
+  const december = { type: "ELECTRICITY" as const, month: "2026-12", amount: 1200, payments: [] };
 
-  it("lists rent, waste and wifi in that order, without electricity unless asked", () => {
-    const result = monthlyItems(charge, [wifi, electricity, waste], false);
+  it("lists rent, waste and wifi of the month in that order, without electricity unless asked", () => {
+    const result = monthlyItems("2027-01", charge, [wifi, waste], [december], false);
     assert.deepEqual(result.items, [
-      { type: "RENT", amount: 8500 },
-      { type: "WASTE", amount: 100 },
-      { type: "WIFI", amount: 500 },
+      { type: "RENT", month: "2027-01", amount: 8500 },
+      { type: "WASTE", month: "2027-01", amount: 100 },
+      { type: "WIFI", month: "2027-01", amount: 500 },
     ]);
     assert.equal(result.electricityAvailable, true);
   });
 
-  it("adds electricity last when asked and it is unpaid", () => {
-    const { items } = monthlyItems(charge, [waste, electricity], true);
-    assert.deepEqual(items.at(-1), { type: "ELECTRICITY", amount: 1200 });
+  it("adds every unpaid electricity bill, oldest first, each with its own month", () => {
+    // December's paper bill comes in January, so the January message carries it
+    const { items } = monthlyItems("2027-02", charge, [waste], [december, november], true);
+    assert.deepEqual(items.slice(-2), [
+      { type: "ELECTRICITY", month: "2026-11", amount: 1100 },
+      { type: "ELECTRICITY", month: "2026-12", amount: 1200 },
+    ]);
+  });
+
+  it("leaves out paid and 0 taka electricity bills", () => {
+    const paidNovember = { ...november, payments: [{ voidedAt: null }] };
+    const cancelled = { ...december, amount: 0 };
+    const result = monthlyItems("2027-01", charge, [waste], [paidNovember, cancelled], true);
+    assert.deepEqual(result.items.map((item) => item.type), ["RENT", "WASTE"]);
+    assert.equal(result.electricityAvailable, false);
   });
 
   it("has no wifi line for a tenant without a wifi bill", () => {
-    const { items } = monthlyItems(charge, [waste], false);
+    const { items } = monthlyItems("2026-12", charge, [waste], [], false);
     assert.ok(!items.some((item) => item.type === "WIFI"));
-  });
-
-  it("asking for electricity changes nothing when it is not entered or already paid", () => {
-    const paidElectricity = { ...electricity, payments: [{ voidedAt: null }] };
-    for (const bills of [[waste], [waste, paidElectricity]]) {
-      const result = monthlyItems(charge, bills, true);
-      assert.deepEqual(result.items.map((item) => item.type), ["RENT", "WASTE"]);
-      assert.equal(result.electricityAvailable, false);
-    }
   });
 
   it("leaves out what is paid and shows only the rest of a part-paid rent", () => {
     const partRent = { amountDue: 8500, payments: [{ amount: 5000, voidedAt: null }] };
     const paidWaste = { ...waste, payments: [{ voidedAt: null }] };
-    const { items } = monthlyItems(partRent, [paidWaste, wifi], false);
+    const { items } = monthlyItems("2026-12", partRent, [paidWaste, wifi], [], false);
     assert.deepEqual(items, [
-      { type: "RENT", amount: 3500 },
-      { type: "WIFI", amount: 500 },
+      { type: "RENT", month: "2026-12", amount: 3500 },
+      { type: "WIFI", month: "2026-12", amount: 500 },
     ]);
   });
 });
 
 describe("totalOf", () => {
   it("adds up the items", () => {
-    assert.equal(totalOf([{ type: "RENT", amount: 8500 }, { type: "WASTE", amount: 100 }, { type: "WIFI", amount: 500 }]), 9100);
+    const items = [
+      { type: "RENT" as const, month: "2026-12", amount: 8500 },
+      { type: "WASTE" as const, month: "2026-12", amount: 100 },
+      { type: "WIFI" as const, month: "2026-12", amount: 500 },
+    ];
+    assert.equal(totalOf(items), 9100);
   });
 });
 
 describe("payByDay", () => {
-  const rent = [{ type: "RENT" as const, amount: 8500 }];
+  const rent = [{ type: "RENT" as const, month: "2026-12", amount: 8500 }];
 
   it("is the due day while it has not passed", () => {
     assert.equal(payByDay(rent, "2026-12-10", "2026-12-01"), "2026-12-10");
@@ -94,6 +103,6 @@ describe("payByDay", () => {
 
   it("is null after the due day, or when the message has no rent", () => {
     assert.equal(payByDay(rent, "2026-12-10", "2026-12-11"), null);
-    assert.equal(payByDay([{ type: "WASTE", amount: 100 }], "2026-12-10", "2026-12-01"), null);
+    assert.equal(payByDay([{ type: "WASTE", month: "2026-12", amount: 100 }], "2026-12-10", "2026-12-01"), null);
   });
 });

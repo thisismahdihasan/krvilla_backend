@@ -7,7 +7,9 @@ import { billStatus, findCurrentPayment } from "../utility-bills/utility-bills.r
 
 export type MessageItemType = "RENT" | "WASTE" | "WIFI" | "ELECTRICITY";
 
-export type MessageItem = { type: MessageItemType; amount: number };
+// month is the month the item belongs to, like "2026-12". Electricity bills can be from earlier months,
+// so each one is shown with its own month.
+export type MessageItem = { type: MessageItemType; month: string; amount: number };
 
 export type ChargeForMessage = {
   amountDue: number;
@@ -34,27 +36,36 @@ export function unpaidBill(bill: BillForMessage | undefined): number {
   return billStatus(bill.amount, isPaid) === "UNPAID" ? bill.amount : 0;
 }
 
-// The monthly message: rent, waste and wifi together, in this order, because tenants tend to skip the waste bill
-// when it is asked for on its own. Electricity comes later in the month (the paper bill arrives after the 15th),
-// so it is added only when asked for and when that month's bill is already entered and unpaid.
+export type ElectricityBillForMessage = BillForMessage & { month: string };
+
+// The monthly message: rent, waste and wifi of the month together, in this order, because tenants tend to skip
+// the waste bill when it is asked for on its own.
+// Palli Bidyut's paper bill always comes the month after (December's bill arrives around 15-20 January and is
+// entered as December), so electricity is never looked up by the message's month. When asked for, every
+// electricity bill of the tenant that is still unpaid is added, oldest first, each with its own month.
 export function monthlyItems(
+  month: string,
   charge: ChargeForMessage | null,
-  bills: BillForMessage[],
+  monthBills: BillForMessage[],
+  electricityBills: ElectricityBillForMessage[],
   withElectricity: boolean,
 ): { items: MessageItem[]; electricityAvailable: boolean } {
-  const billOf = (type: UtilityType) => bills.find((bill) => bill.type === type);
-  const electricity = unpaidBill(billOf("ELECTRICITY"));
+  const billOf = (type: UtilityType) => monthBills.find((bill) => bill.type === type);
 
-  const candidates: MessageItem[] = [
-    { type: "RENT", amount: unpaidRent(charge) },
-    { type: "WASTE", amount: unpaidBill(billOf("WASTE")) },
-    { type: "WIFI", amount: unpaidBill(billOf("WIFI")) },
-    { type: "ELECTRICITY", amount: withElectricity ? electricity : 0 },
+  const monthItems: MessageItem[] = [
+    { type: "RENT", month, amount: unpaidRent(charge) },
+    { type: "WASTE", month, amount: unpaidBill(billOf("WASTE")) },
+    { type: "WIFI", month, amount: unpaidBill(billOf("WIFI")) },
   ];
+  const electricityItems: MessageItem[] = electricityBills
+    .map((bill) => ({ type: "ELECTRICITY" as const, month: bill.month, amount: unpaidBill(bill) }))
+    .filter((item) => item.amount > 0)
+    .sort((first, second) => first.month.localeCompare(second.month));
 
+  const items = withElectricity ? [...monthItems, ...electricityItems] : monthItems;
   return {
-    items: candidates.filter((item) => item.amount > 0),
-    electricityAvailable: electricity > 0,
+    items: items.filter((item) => item.amount > 0),
+    electricityAvailable: electricityItems.length > 0,
   };
 }
 

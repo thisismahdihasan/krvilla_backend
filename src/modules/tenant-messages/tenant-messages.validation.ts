@@ -6,11 +6,12 @@ const languageSchema = z.enum(["BN", "EN"]).optional();
 export const monthlyMessageQuerySchema = z.object({
   tenancyId: z.string().min(1).meta({ description: "The flat's main tenant" }),
   month: monthSchema.optional().meta({ description: "Leave empty for this month (Dhaka time)" }),
-  // Text, because a query string has no true or false. Only "true" adds the electricity bill.
+  // Text, because a query string has no true or false. Only "true" adds the electricity bills.
   withElectricity: z.enum(["true", "false"]).optional().meta({
     description:
-      "\"true\" adds the month's electricity bill (the \"+ current bill\" button), if it is already entered and unpaid. " +
-      "Otherwise it changes nothing. electricity.available in the answer says whether there is one to add.",
+      "\"true\" adds every electricity bill of the tenant that is still unpaid (the \"+ current bill\" button), " +
+      "each on its own line with its own month, because the paper bill comes a month late. " +
+      "With none unpaid it changes nothing. electricity.available in the answer says whether there is one to add.",
   }),
   lang: languageSchema.meta({ description: "Message language. Leave empty for Bangla." }),
 });
@@ -56,6 +57,10 @@ const sendableSchema = {
 
 const messageItemSchema = z.object({
   type: z.enum(["RENT", "WASTE", "WIFI", "ELECTRICITY"]),
+  month: z.string().meta({
+    description: "The month the item belongs to. Rent, waste and wifi: the message's month. Electricity: the bill's own month.",
+    example: "2026-11",
+  }),
   amount: z.number().int().meta({ description: "Taka still unpaid", example: 8500 }),
 });
 
@@ -63,11 +68,15 @@ export const monthlyMessageSchema = z
   .object({
     tenancy: messageTenantSchema,
     month: z.string().meta({ example: "2026-12" }),
-    items: z.array(messageItemSchema).meta({ description: "Only unpaid amounts, in this order: rent, waste, wifi, electricity" }),
+    items: z.array(messageItemSchema).meta({
+      description: "Only unpaid amounts, in this order: rent, waste, wifi, then electricity bills oldest first",
+    }),
     total: z.number().int().meta({ example: 8600 }),
     electricity: z
       .object({
-        available: z.boolean().meta({ description: "The month's electricity bill is entered and unpaid. Show the \"+\" button only when true." }),
+        available: z.boolean().meta({
+          description: "The tenant has at least one unpaid electricity bill (any month). Show the \"+\" button only when true.",
+        }),
         included: z.boolean(),
       })
       .meta({ description: "The \"+ current bill\" option" }),

@@ -16,19 +16,24 @@ export function findTenancyForMessage(id: string) {
   return prisma.tenancy.findUnique({ where: { id }, select: { ...tenantSelect, mainTenancyId: true } });
 }
 
-// The tenant's rent charge and utility bills of one month
+// The tenant's rent charge and wifi and waste bills of one month, and all their electricity bills.
+// Electricity is not looked up by month, because the paper bill comes a month late.
 export async function findMonthMoney(tenancyId: string, month: Date) {
-  const [charge, bills] = await Promise.all([
+  const [charge, monthBills, electricityBills] = await Promise.all([
     prisma.rentCharge.findUnique({
       where: { tenancyId_month: { tenancyId, month } },
       select: { amountDue: true, payments: amountAndVoided },
     }),
     prisma.utilityBill.findMany({
-      where: { tenancyId, month },
+      where: { tenancyId, month, type: { in: ["WIFI", "WASTE"] } },
       select: { type: true, amount: true, payments: voidedOnly },
     }),
+    prisma.utilityBill.findMany({
+      where: { tenancyId, type: "ELECTRICITY" },
+      select: { type: true, month: true, amount: true, payments: voidedOnly },
+    }),
   ]);
-  return { charge, bills };
+  return { charge, monthBills, electricityBills };
 }
 
 export function findBillForMessage(id: string) {

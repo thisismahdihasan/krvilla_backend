@@ -4,9 +4,9 @@ import { billMessageText, monthlyMessageText, receiptMessageText } from "./tenan
 
 const karim = { nameEn: "Karim", nameBn: "করিম", flatCode: "2A" };
 const items = [
-  { type: "RENT" as const, amount: 8500 },
-  { type: "WASTE" as const, amount: 100 },
-  { type: "WIFI" as const, amount: 500 },
+  { type: "RENT" as const, month: "2026-12", amount: 8500 },
+  { type: "WASTE" as const, month: "2026-12", amount: 100 },
+  { type: "WIFI" as const, month: "2026-12", amount: 500 },
 ];
 
 describe("monthlyMessageText", () => {
@@ -34,13 +34,26 @@ describe("monthlyMessageText", () => {
     assert.ok(!/[0-9],[0-9]/.test(text), "amounts use Bangla digits");
   });
 
+  it("shows each electricity bill with its own month", () => {
+    const withElectricity = [
+      ...items,
+      { type: "ELECTRICITY" as const, month: "2026-11", amount: 1100 },
+      { type: "ELECTRICITY" as const, month: "2026-12", amount: 1200 },
+    ];
+    const english = monthlyMessageText("EN", karim, "2027-01", withElectricity, 11400, null);
+    assert.ok(english.includes("Electricity bill (November 2026): Tk 1,100\nElectricity bill (December 2026): Tk 1,200"));
+    assert.ok(english.includes("Total: Tk 11,400"));
+    const bangla = monthlyMessageText("BN", karim, "2027-01", withElectricity, 11400, null);
+    assert.ok(bangla.includes("বিদ্যুৎ বিল (নভেম্বর ২০২৬): ৳ ১,১০০"));
+  });
+
   it("uses the English name in Bangla when no Bangla name was saved", () => {
     const text = monthlyMessageText("BN", { ...karim, nameBn: null }, "2026-12", items, 9100, null);
     assert.ok(text.startsWith("Karim,\n"));
   });
 
   it("has no total line for one item, and a plain closing without a due day", () => {
-    const text = monthlyMessageText("EN", karim, "2026-12", [{ type: "WASTE", amount: 100 }], 100, null);
+    const text = monthlyMessageText("EN", karim, "2026-12", [{ type: "WASTE", month: "2026-12", amount: 100 }], 100, null);
     assert.ok(!text.includes("Total"));
     assert.ok(text.endsWith("Please pay. Thank you."));
   });

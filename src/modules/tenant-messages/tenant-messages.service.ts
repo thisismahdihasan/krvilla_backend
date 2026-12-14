@@ -31,16 +31,22 @@ export async function getMonthlyMessage(query: MonthlyMessageQuery) {
     throw new BadRequestError("A sublet tenant pays the main tenant. Send the message to the flat's main tenant.");
   }
 
-  const { charge, bills } = await findMonthMoney(tenancy.id, monthStart(month));
-  if (!charge && bills.length === 0) {
+  const { charge, monthBills, electricityBills } = await findMonthMoney(tenancy.id, monthStart(month));
+  if (!charge && monthBills.length === 0) {
     throw new ConflictError(`Nothing was created for ${month} yet. Press "Generate this month's rent" first.`);
   }
 
-  const { items, electricityAvailable } = monthlyItems(charge, bills, query.withElectricity === "true");
+  const { items, electricityAvailable } = monthlyItems(
+    month,
+    charge,
+    monthBills,
+    electricityBills.map((bill) => ({ ...bill, month: monthOf(bill.month) })),
+    query.withElectricity === "true",
+  );
   if (items.length === 0) {
     throw new ConflictError(
       electricityAvailable
-        ? `Only the electricity bill is left for ${month}. Add it with withElectricity, or send the bill message.`
+        ? `Rent, waste and wifi for ${month} are paid. Only electricity is left: add it with withElectricity=true.`
         : `Nothing is left to pay for ${month}`,
     );
   }
