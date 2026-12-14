@@ -10,6 +10,7 @@ import { reportsRouter } from "../modules/reports/reports.route";
 import { rentChargesRouter } from "../modules/rent-charges/rent-charges.route";
 import { rentPaymentsRouter } from "../modules/rent-payments/rent-payments.route";
 import { tenanciesRouter } from "../modules/tenancies/tenancies.route";
+import { utilityBillsRouter } from "../modules/utility-bills/utility-bills.route";
 
 type ModuleRoute = {
   path: string;
@@ -28,6 +29,7 @@ const moduleRoutes: ModuleRoute[] = [
   { path: "/tenancies", router: tenanciesRouter },
   { path: "/rent-charges", router: rentChargesRouter },
   { path: "/rent-payments", router: rentPaymentsRouter },
+  { path: "/utility-bills", router: utilityBillsRouter },
   { path: "/reports", router: reportsRouter },
   // Public: opened from the link sent to the tenant, no login
   { path: "/receipts", router: receiptsRouter },

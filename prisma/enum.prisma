@@ -79,6 +79,7 @@ enum AuditEntity {
   RENT_PAYMENT
   UTILITY_BILL
   DOCUMENT
+  UTILITY_BILL_PAYMENT
 }
 
 enum AuditAction {
@@ -99,5 +100,8 @@ enum AuditAction {
   VIEWED
   DOWNLOADED
   // A wrong rent payment was cancelled with a reason. The row stays, but no longer counts.
+  // Also used for a wrong "bill paid" mark.
   PAYMENT_VOIDED
+  // A utility bill's amount was changed with a reason
+  BILL_AMOUNT_CHANGED
 }

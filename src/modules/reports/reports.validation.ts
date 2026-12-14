@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { monthSchema } from "../rent-charges/rent-charges.validation";
+import { monthSchema } from "../../lib/month-schema";
 
 const takaSchema = z.number().int();
 
@@ -29,6 +29,19 @@ const incomeAmountsSchema = z.object({
       "after a refund or an adjustment. Not new money (the advance was counted when it came), " +
       "but it shows what stays with us. Each one is listed in keptAdvances with its note.",
   }),
+  billsCollected: z
+    .object({
+      electricity: takaSchema,
+      wifi: takaSchema,
+      waste: takaSchema,
+      total: takaSchema,
+      paidBy: z.object({ cash: takaSchema, bkash: takaSchema, nagad: takaSchema }),
+    })
+    .meta({
+      description:
+        "Utility bills tenants paid, by the day they paid, voided ones left out. By type, and how they paid (paidBy). " +
+        "Not in totalReceived, because this money is passed on to Palli Bidyut, the wifi provider and the waste collector.",
+    }),
 });
 
 const keptAdvanceSchema = z

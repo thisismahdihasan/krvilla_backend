@@ -12,6 +12,8 @@ model User {
   tenancy         Tenancy?
   recordedPayments RentPayment[] @relation("RecordedPayments")
   voidedPayments   RentPayment[] @relation("VoidedPayments")
+  recordedBillPayments UtilityBillPayment[] @relation("RecordedBillPayments")
+  voidedBillPayments   UtilityBillPayment[] @relation("VoidedBillPayments")
   auditLogs       AuditLog[]
 
   @@index([role, status])

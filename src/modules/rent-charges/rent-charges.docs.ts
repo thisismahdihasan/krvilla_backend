@@ -22,7 +22,8 @@ export function registerRentChargesDocs(registry: OpenAPIRegistry) {
     path: "/api/v1/rent-charges/generate",
     summary:
       "The \"generate this month's rent\" button. Makes one charge per ACTIVE main tenant for the month, " +
-      "with the tenant's current rent, due on the 10th. Pressing it again only adds tenants who are still missing.",
+      "with the tenant's current rent, due on the 10th, and their wifi and waste bills from their fixed fees. " +
+      "Pressing it again only adds the charges and bills that are still missing.",
     request: { body: { content: json(generateChargesBodySchema) } },
     responses: {
       200: { description: "The month's charges", content: json(generateChargesResultSchema) },

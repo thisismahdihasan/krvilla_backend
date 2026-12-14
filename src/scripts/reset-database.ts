@@ -5,7 +5,7 @@ import { createFileStorage, createR2Client } from "../lib/file-storage";
 import { DOCUMENTS_FOLDER } from "../modules/documents/documents.rules";
 
 // Run by the "Reset database" GitHub workflow, by hand only. It wipes the test data:
-// floors, flats, tenants (sublets too), rent, payments, documents, logs and every admin
+// floors, flats, tenants (sublets too), rent, payments, bills, documents, logs and every admin
 // except the SUPER_ADMIN, and deletes the tenant files from Cloudflare R2.
 // It keeps the SUPER_ADMIN, so they can log straight back in, and it keeps the tables.
 // Never run it once real tenants are in the system: every record would be lost.
@@ -64,6 +64,7 @@ function wipeDatabase(prisma: PrismaClient) {
 
       await remove("rent payments", tx.rentPayment.deleteMany());
       await remove("rent charges", tx.rentCharge.deleteMany());
+      await remove("utility bill payments", tx.utilityBillPayment.deleteMany());
       await remove("utility bills", tx.utilityBill.deleteMany());
       await remove("advances", tx.advance.deleteMany());
       await remove("reminder logs", tx.reminderLog.deleteMany());

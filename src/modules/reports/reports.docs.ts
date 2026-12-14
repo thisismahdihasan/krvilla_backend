@@ -13,6 +13,7 @@ export function registerReportsDocs(registry: OpenAPIRegistry) {
       "Rent paid from an advance is shown on its own and not counted again. Refunds are money out. " +
       "Advance money we keep (forfeited, or not given back) is shown on its own line (advanceKept) " +
       "and listed per tenant with the note (keptAdvances). " +
+      "Utility bills paid are shown on their own line (billsCollected), not in totalReceived. " +
       "Voided payments are left out. At most 24 months; a year up to this month by default.",
     request: { query: incomeReportQuerySchema },
     responses: {

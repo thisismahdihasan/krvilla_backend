@@ -4,9 +4,12 @@ import { errorResponses, loggedIn } from "../docs/docs.common";
 import {
   buildingSchema,
   createFloorBodySchema,
+  flatIdParamsSchema,
+  flatSchema,
   floorIdParamsSchema,
   floorSchema,
   settingsSchema,
+  updateFlatBodySchema,
   updateSettingsBodySchema,
 } from "./building.validation";
 
@@ -42,6 +45,20 @@ export function registerBuildingDocs(registry: OpenAPIRegistry) {
     summary: "Delete a floor and its flats. Refused if any tenant ever lived there.",
     request: { params: floorIdParamsSchema },
     responses: { 204: { description: "Deleted" }, ...errorResponses(401, 403, 404, 409) },
+  });
+
+  registry.registerPath({
+    ...common,
+    method: "patch",
+    path: "/api/v1/building/flats/{id}",
+    summary:
+      "Save the flat's postpaid electricity bill ID (Palli Bidyut bill account number), or clear it with null. " +
+      "It shows on the flat's electricity bills so it can be copied into bKash. Two flats cannot share one (409).",
+    request: { params: flatIdParamsSchema, body: { content: json(updateFlatBodySchema) } },
+    responses: {
+      200: { description: "The flat", content: json(flatSchema) },
+      ...errorResponses(400, 401, 403, 404, 409),
+    },
   });
 
   registry.registerPath({

@@ -59,8 +59,19 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 - A refund or a forfeit saved by mistake can be voided by the super admin with a reason. The advance goes back to Held, so the right refund (or adjustment) can be saved again, and its kept amount drops out of the report. Nothing is deleted: the old values and the reason stay in the audit log.
 - Whatever part of the advance we keep (all of it when forfeited, or the part not given back after a refund or an adjustment) is saved as the kept amount, so it can be seen later.
 
+**Utility bills**
+- Bills are per tenant and month: postpaid electricity, wifi and waste. Like rent, only a main tenant gets bills; a sublet tenant pays the main tenant.
+- A postpaid flat keeps its Palli Bidyut bill ID (bill account number) on the flat, not on the tenant, because the meter stays when tenants change. The admin copies it into bKash to see the bill. Two flats cannot have the same bill ID.
+- Electricity: the admin types in the month's amount by hand (from the paper bill or bKash), once per tenant and month. Only for a postpaid meter, for this month or an earlier one, and only for a month the tenant lived here. A tenant who has left can still get their last month's bill.
+- Wifi and waste: the "Generate this month's rent" button also makes them from the tenant's fixed fees. Pressing it again only adds the bills still missing, never a double bill (also when wifi is turned on later in the month).
+- A bill is paid in full, never in parts: cash, bKash or Nagad, with the TrxID (only a note) and the day. There is no receipt for bills for now.
+- A wrong "paid" mark is never deleted. The admin voids it with a reason: it stays in the bill's history, no longer counts, and the bill is unpaid again.
+- The amount can be changed with a reason while the bill is unpaid (logged). 0 cancels a bill entered by mistake, because bills are never deleted.
+- Paid or unpaid is calculated from the payments, never stored.
+
 **Reports**
 - Monthly income report: the money that came in each month, counted by the day it came. Rent by cash, bKash and Nagad, and new advances. Rent paid from an advance is shown on its own and not counted again, because the advance was counted in the month it came. Refunds are money going out. Voided payments do not count.
+- Utility bills paid are shown on their own line ("bills collected"), by type and by how they were paid, in the month they were paid. They are not added to the rent money, because that money goes on to Palli Bidyut, the wifi provider and the waste collector.
 - Advance money we keep is shown on its own line ("advance kept") in the month it was decided, and listed per tenant and flat with the note saying why (advance 9,000, refunded 8,000: 1,000 kept). It is not counted as new money again, because the advance was counted when it came.
 
 **Tenant messages**
@@ -75,14 +86,15 @@ Stop writing receipts by hand. Track rent, advance and bills per tenant, send re
 
 ## Data model (draft)
 - **User**: email, password hash, role, status (Pending / Approved / Rejected / Disabled).
-- **Floor**, **Flat**: unique flat code.
+- **Floor**, **Flat**: unique flat code, and the postpaid electricity bill ID (unique, empty for prepaid).
 - **Tenancy**: all tenant details above. Separate from User; linked when a signup is approved.
 - **Document**: tenant files. Private storage; the database keeps only the file key. One file per type (NID front, NID back, photo, agreement); a new upload replaces the old file and deletes it from storage. Photos are stored as JPG (NID photos only lightly compressed so they stay clear for police verification and printing); the agreement may also be a PDF. Max 5 MB. Viewing and downloading use 5-minute links, and every upload, replace, delete, view and download is written to the AuditLog.
 - **Advance**: amount, day received, status (Held / Adjusted / Forfeited / Refunded), the day it was settled, refund amount and day, the kept amount, and the reason it was forfeited or part of it kept.
 - **RentCharge**: tenancy, month, amount due. Unique per tenancy and month.
 - **RentPayment**: charge, amount, source (cash / bKash / Nagad / advance adjustment), paid date, TrxID, note, receipt token, receipt language, and when, why and by whom it was voided.
 - **PaymentClaim** (phase 8): a tenant says "I paid" with amount and TrxID. Status Pending / Accepted / Rejected. It is never a payment by itself.
-- **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, paid or not.
+- **UtilityBill**: tenancy, type (electricity / wifi / waste), month, amount, the reason of the last amount change. Unique per tenancy, type and month.
+- **UtilityBillPayment**: bill, amount (always the whole bill), source (cash / bKash / Nagad), paid date, TrxID, note, and when, why and by whom it was voided. Only one payment per bill that is not voided.
 - **ReminderLog**, **AuditLog**.
 - Remaining amount, Paid / Partial / Overdue and profile completion % are calculated, never stored.
 
@@ -137,7 +149,7 @@ The website and the receipt use the same colors, so they look like one brand. Th
 - [x] Advance records and adjust-from-advance (with refund amount and day)
 - [x] Move-out date, forfeiting, refunding and "Mark as left" (with a super admin undo)
 - [x] Monthly income report
-- [ ] Postpaid electricity, wifi and waste bills
+- [x] Postpaid electricity, wifi and waste bills (bill ID on the flat, paid in full, void with reason, "bills collected" in the income report)
 
 **Phase 6 — Reminders and tenant messages**
 - [ ] Telegram bot (admin reminders only) and cron endpoint

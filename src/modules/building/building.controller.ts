@@ -1,6 +1,12 @@
 import type { Request, Response } from "express";
-import { addFloor, changeMaxFloors, getBuilding, removeFloor } from "./building.service";
-import { createFloorBodySchema, floorIdParamsSchema, updateSettingsBodySchema } from "./building.validation";
+import { addFloor, changeFlat, changeMaxFloors, getBuilding, removeFloor } from "./building.service";
+import {
+  createFloorBodySchema,
+  flatIdParamsSchema,
+  floorIdParamsSchema,
+  updateFlatBodySchema,
+  updateSettingsBodySchema,
+} from "./building.validation";
 
 export async function getBuildingOverview(_req: Request, res: Response) {
   res.json(await getBuilding());
@@ -19,4 +25,9 @@ export async function deleteFloor(req: Request, res: Response) {
 
 export async function patchSettings(req: Request, res: Response) {
   res.json(await changeMaxFloors(updateSettingsBodySchema.parse(req.body)));
+}
+
+export async function patchFlat(req: Request, res: Response) {
+  const { id } = flatIdParamsSchema.parse(req.params);
+  res.json(await changeFlat(id, updateFlatBodySchema.parse(req.body)));
 }

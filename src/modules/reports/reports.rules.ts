@@ -1,4 +1,4 @@
-import type { PaymentSource } from "../../generated/prisma/enums";
+import type { PaymentSource, UtilityType } from "../../generated/prisma/enums";
 import { BadRequestError } from "../../lib/app-error";
 import { monthOf } from "../rent-charges/rent-charges.rules";
 
@@ -8,6 +8,15 @@ export const MAX_REPORT_MONTHS = 24;
 
 export type PaymentForReport = { paidOn: Date; amount: number; source: PaymentSource };
 export type MoneyOnDay = { day: Date; amount: number };
+export type BillPaymentForReport = PaymentForReport & { type: UtilityType };
+
+export type BillsCollected = {
+  electricity: number;
+  wifi: number;
+  waste: number;
+  total: number;
+  paidBy: { cash: number; bkash: number; nagad: number };
+};
 
 export type IncomeAmounts = {
   rent: { cash: number; bkash: number; nagad: number; total: number };
@@ -17,6 +26,7 @@ export type IncomeAmounts = {
   advanceRefunded: number;
   netReceived: number;
   advanceKept: number;
+  billsCollected: BillsCollected;
 };
 
 export type IncomeMonth = IncomeAmounts & { month: string };
@@ -51,10 +61,18 @@ export function assertReportRange(from: string, to: string) {
 // because the advance was already counted when it came.
 // Advance money we keep (forfeited, or not given back) is counted in the month it was decided, on its own line.
 // It is not new money either, because the advance was counted when it came, but it shows what stays with us.
+// Utility bills collected are shown on their own line too, by the day they were paid. They are not added to
+// totalReceived, because that money is passed on to Palli Bidyut, the wifi provider and the waste collector.
 // The payments passed in must not include voided ones.
 export function buildIncomeReport(
   months: string[],
-  money: { payments: PaymentForReport[]; advancesReceived: MoneyOnDay[]; refunds: MoneyOnDay[]; kept: MoneyOnDay[] },
+  money: {
+    payments: PaymentForReport[];
+    advancesReceived: MoneyOnDay[];
+    refunds: MoneyOnDay[];
+    kept: MoneyOnDay[];
+    billPayments: BillPaymentForReport[];
+  },
 ) {
   const rows = new Map(months.map((month) => [month, emptyAmounts()]));
   const rowOf = (day: Date) => rows.get(monthOf(day));
@@ -79,11 +97,24 @@ export function buildIncomeReport(
     const row = rowOf(kept.day);
     if (row) row.advanceKept += kept.amount;
   }
+  for (const bill of money.billPayments) {
+    const row = rowOf(bill.paidOn);
+    if (row) addBillPayment(row.billsCollected, bill);
+  }
 
   const monthRows: IncomeMonth[] = months.map((month) => ({ month, ...withTotals(rows.get(month) ?? emptyAmounts()) }));
   const totals = addUp(monthRows);
   // Newest month first, like the rent list
   return { months: [...monthRows].reverse(), totals };
+}
+
+function addBillPayment(bills: BillsCollected, payment: BillPaymentForReport) {
+  if (payment.type === "ELECTRICITY") bills.electricity += payment.amount;
+  if (payment.type === "WIFI") bills.wifi += payment.amount;
+  if (payment.type === "WASTE") bills.waste += payment.amount;
+  if (payment.source === "CASH") bills.paidBy.cash += payment.amount;
+  if (payment.source === "BKASH") bills.paidBy.bkash += payment.amount;
+  if (payment.source === "NAGAD") bills.paidBy.nagad += payment.amount;
 }
 
 function emptyAmounts(): IncomeAmounts {
@@ -95,18 +126,21 @@ function emptyAmounts(): IncomeAmounts {
     advanceRefunded: 0,
     netReceived: 0,
     advanceKept: 0,
+    billsCollected: { electricity: 0, wifi: 0, waste: 0, total: 0, paidBy: { cash: 0, bkash: 0, nagad: 0 } },
   };
 }
 
-// Fills in the three totals from the other numbers
+// Fills in the totals from the other numbers
 function withTotals(amounts: IncomeAmounts): IncomeAmounts {
   const rentTotal = amounts.rent.cash + amounts.rent.bkash + amounts.rent.nagad;
   const totalReceived = rentTotal + amounts.advanceReceived;
+  const bills = amounts.billsCollected;
   return {
     ...amounts,
     rent: { ...amounts.rent, total: rentTotal },
     totalReceived,
     netReceived: totalReceived - amounts.advanceRefunded,
+    billsCollected: { ...bills, total: bills.electricity + bills.wifi + bills.waste },
   };
 }
 
@@ -120,6 +154,12 @@ function addUp(rows: IncomeAmounts[]): IncomeAmounts {
     sum.advanceAdjusted += row.advanceAdjusted;
     sum.advanceRefunded += row.advanceRefunded;
     sum.advanceKept += row.advanceKept;
+    sum.billsCollected.electricity += row.billsCollected.electricity;
+    sum.billsCollected.wifi += row.billsCollected.wifi;
+    sum.billsCollected.waste += row.billsCollected.waste;
+    sum.billsCollected.paidBy.cash += row.billsCollected.paidBy.cash;
+    sum.billsCollected.paidBy.bkash += row.billsCollected.paidBy.bkash;
+    sum.billsCollected.paidBy.nagad += row.billsCollected.paidBy.nagad;
   }
   return withTotals(sum);
 }
